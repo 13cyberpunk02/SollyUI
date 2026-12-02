@@ -1,12 +1,13 @@
 ﻿@inherits SFieldBase<bool>
+@inject SollyInterop Interop
 
 <div class="@RootClass("s-cb-field", ValidationClass)" style="@Style">
     <label class="@Css.Classes("s-cb", Disabled ? "s-disabled" : null)">
-        <input type="checkbox"
+        <input @ref="_input"
+               type="checkbox"
                class="s-cb-native"
                checked="@Value"
                disabled="@Disabled"
-               aria-checked="@(Indeterminate ? "mixed" : null)"
                @onchange="OnChangeAsync"
                @attributes="Attributes" />
 
@@ -35,8 +36,19 @@
     /// <summary>Label content; overrides <c>Label</c>.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Shows the "partially checked" mark. Purely visual.</summary>
+    /// <summary>Shows the "partially checked" mark; assistive technology announces it as "mixed".</summary>
     [Parameter] public bool Indeterminate { get; set; }
+
+    private ElementReference _input;
+    private bool? _renderedIndeterminate;
+
+    // aria-checked isn't allowed on a native checkbox: the browser derives "mixed" from the property
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_renderedIndeterminate == Indeterminate || (firstRender && !Indeterminate)) { _renderedIndeterminate = Indeterminate; return; }
+        _renderedIndeterminate = Indeterminate;
+        await Interop.SetIndeterminateAsync(_input, Indeterminate);
+    }
 
     private Task OnChangeAsync(ChangeEventArgs e) => SetValueAsync(e.Value is true);
 }

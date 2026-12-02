@@ -14,6 +14,8 @@
                  aria-expanded="@(IsOpen ? "true" : "false")"
                  aria-haspopup="listbox"
                  aria-controls="@($"{Uid}-list")"
+                 aria-labelledby="@LabelledBy"
+                 aria-label="@(LabelledBy is null ? Placeholder : null)"
                  aria-disabled="@(Disabled ? "true" : null)"
                  tabindex="@(Disabled ? -1 : 0)"
                  @onclick="ToggleAsync"

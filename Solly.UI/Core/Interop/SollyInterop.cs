@@ -45,6 +45,10 @@ public sealed class SollyInterop : IAsyncDisposable, IDisposable
 
     public ValueTask FocusAsync(ElementReference element) => InvokeVoidAsync("focusEl", element);
 
+    /// <summary>Sets the checkbox's <c>indeterminate</c> property (announced as "mixed").</summary>
+    public ValueTask SetIndeterminateAsync(ElementReference checkbox, bool value) =>
+        InvokeVoidAsync("setIndeterminate", checkbox, value);
+
     /// <summary>Scrolls the child of <paramref name="container"/> marked <c>data-sidx="{index}"</c> into view.</summary>
     public ValueTask ScrollItemIntoViewAsync(ElementReference container, int index) =>
         InvokeVoidAsync("scrollItemIntoView", container, index);

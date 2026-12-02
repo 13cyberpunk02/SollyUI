@@ -165,6 +165,11 @@ export function focusEl(el) {
     el?.focus?.({ preventScroll: true });
 }
 
+/** The indeterminate state of a checkbox exists only as a DOM property, not an attribute. */
+export function setIndeterminate(el, value) {
+    if (el) el.indeterminate = !!value;
+}
+
 /** Scrolls the child marked data-sidx="{index}" into view. */
 export function scrollItemIntoView(container, index) {
     container?.querySelector(`[data-sidx="${index}"]`)?.scrollIntoView({ block: 'nearest' });

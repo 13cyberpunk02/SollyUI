@@ -70,6 +70,15 @@ public abstract class SFieldBase<TValue> : SComponentBase, IDisposable
         if (IsValidated) EditContext!.NotifyFieldChanged(Field!.Value);
     }
 
+    /// <summary>Id of the rendered label element.</summary>
+    protected string LabelId => $"{Uid}-label";
+
+    /// <summary>
+    /// For controls that are not native form fields (comboboxes, sliders): <c>aria-labelledby</c>
+    /// pointing at the label, since <c>&lt;label for&gt;</c> only names native inputs.
+    /// </summary>
+    protected string? LabelledBy => string.IsNullOrEmpty(Label) ? null : LabelId;
+
     /// <summary>Renders the field label, if <see cref="Label"/> is set.</summary>
     protected RenderFragment RenderLabel(string? forId = null) => builder =>
     {
@@ -78,6 +87,7 @@ public abstract class SFieldBase<TValue> : SComponentBase, IDisposable
         builder.AddComponentParameter(1, nameof(SLabel.For), forId);
         builder.AddComponentParameter(2, nameof(SLabel.Required), Required);
         builder.AddComponentParameter(3, nameof(SLabel.ChildContent), (RenderFragment)(b => b.AddContent(0, Label)));
+        builder.AddComponentParameter(4, "id", LabelId);
         builder.CloseComponent();
     };
 

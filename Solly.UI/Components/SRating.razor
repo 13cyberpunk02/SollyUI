@@ -3,12 +3,15 @@
 
 @RenderLabel()
 <div class="@RootClass("s-rating", IsReadOnly ? "s-rating-ro" : null, SizeClass)"
-     role="@(IsReadOnly ? null : "slider")"
-     aria-valuenow="@NumericConverter.ToDouble(Value).ToString(CultureInfo.InvariantCulture)"
-     aria-valuemin="0"
-     aria-valuemax="@Max"
+     role="@(ReadOnly ? "img" : "slider")"
+     aria-valuenow="@(ReadOnly ? null : NumericConverter.ToDouble(Value).ToString(CultureInfo.InvariantCulture))"
+     aria-valuemin="@(ReadOnly ? null : "0")"
+     aria-valuemax="@(ReadOnly ? null : Max)"
+     aria-valuetext="@(ReadOnly ? null : ValueText)"
+     aria-labelledby="@(ReadOnly ? null : LabelledBy)"
+     aria-label="@AccessibleName"
+     aria-disabled="@(Disabled && !ReadOnly ? "true" : null)"
      tabindex="@(IsReadOnly ? -1 : 0)"
-     aria-readonly="@(IsReadOnly ? "true" : null)"
      @onkeydown="OnKeyDownAsync"
      style="@Style" @attributes="Attributes">
 
@@ -67,7 +70,24 @@
     /// <summary>Optional custom color; falls back to accent.</summary>
     [Parameter] public string? Color { get; set; }
 
+    /// <summary>
+    /// Spoken value, formatted with the value and <see cref="Max"/>. A read-only rating is
+    /// announced as an image with this text; an editable one as a slider.
+    /// </summary>
+    [Parameter] public string ValueFormat { get; set; } = "{0} of {1}";
+
+    /// <summary>Accessible name used when there is no <c>Label</c>.</summary>
+    [Parameter] public string AriaName { get; set; } = "Rating";
+
     private bool IsReadOnly => ReadOnly || Disabled;
+
+    private string ValueText => string.Format(CultureInfo.CurrentCulture, ValueFormat, NumericConverter.ToDouble(Value), Max);
+
+    // slider: the label names it (aria-labelledby) and aria-valuetext carries the value;
+    // image: the name is all there is, so it includes the value
+    private string? AccessibleName => ReadOnly
+        ? (string.IsNullOrEmpty(Label) ? ValueText : $"{Label}: {ValueText}")
+        : (LabelledBy is null ? AriaName : null);
 
     private double? _hover;
 

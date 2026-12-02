@@ -16,7 +16,7 @@
 
             @if (HasHeader)
             {
-                <header class="s-modal-head">
+                <div class="s-modal-head">
                     <div class="s-modal-title" id="@($"{Uid}-t")">
                         @if (HeaderContent is not null)
                         {
@@ -34,14 +34,14 @@
                             <SIcon Name="@SIcons.X" Size="16" />
                         </button>
                     }
-                </header>
+                </div>
             }
 
             <div class="s-modal-body">@ChildContent</div>
 
             @if (FooterContent is not null)
             {
-                <footer class="s-modal-foot">@FooterContent</footer>
+                <div class="s-modal-foot">@FooterContent</div>
             }
         </div>
     </div>

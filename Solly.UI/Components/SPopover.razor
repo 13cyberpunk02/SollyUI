@@ -9,7 +9,7 @@
 
     @if (_open)
     {
-        <div @ref="_panel" class="@Css.Classes("s-pop-panel", "s-glass", PanelClass)" role="@Role">
+        <div @ref="_panel" id="@PanelId" class="@Css.Classes("s-pop-panel", "s-glass", PanelClass)" role="@Role" aria-label="@AriaLabel">
             @ChildContent
         </div>
     }
@@ -37,6 +37,12 @@
 
     [Parameter] public string? PanelClass { get; set; }
     [Parameter] public string Role { get; set; } = "dialog";
+
+    /// <summary>Accessible name of the panel; a dialog needs one.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    /// <summary>Id of the panel element, for <c>aria-controls</c> on the anchor.</summary>
+    [Parameter] public string? PanelId { get; set; }
 
     private ElementReference _root;
     private ElementReference _anchor;

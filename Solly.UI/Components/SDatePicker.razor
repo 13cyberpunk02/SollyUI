@@ -5,14 +5,18 @@
 <div class="@RootClass("s-field")" style="@Style">
     @RenderLabel()
 
-    <SPopover @ref="_popover" OpenChanged="OnOpenChanged">
+    <SPopover @ref="_popover" OpenChanged="OnOpenChanged" PanelId="@($"{Uid}-cal")" AriaLabel="@(string.IsNullOrEmpty(Label) ? Placeholder : Label)">
         <Anchor>
             <div @ref="_trigger"
                  class="@Css.Classes("s-dp-trigger", "s-glass", ValidationClass, Disabled ? "s-disabled" : null)"
                  tabindex="@(Disabled ? -1 : 0)"
                  role="combobox"
                  aria-haspopup="dialog"
+                 aria-controls="@($"{Uid}-cal")"
                  aria-expanded="@(_popover?.IsOpen == true ? "true" : "false")"
+                 aria-labelledby="@LabelledBy"
+                 aria-label="@(LabelledBy is null ? Placeholder : null)"
+                 aria-disabled="@(Disabled ? "true" : null)"
                  @onclick="ToggleAsync"
                  @onkeydown="OnTriggerKeyDownAsync"
                  @attributes="Attributes">
@@ -42,27 +46,34 @@
                     </button>
                 </div>
 
-                <div class="s-cal-grid" role="grid">
-                    @foreach (var name in DayNames)
+                <div class="s-cal-grid" role="grid" aria-label="@_view.ToString("MMMM yyyy", Culture)">
+                    <div class="s-cal-row" role="row">
+                        @foreach (var name in DayNames)
+                        {
+                            <div class="s-cal-dow" role="columnheader">@name</div>
+                        }
+                    </div>
+                    @foreach (var week in VisibleDays().Chunk(7))
                     {
-                        <div class="s-cal-dow" role="columnheader">@name</div>
-                    }
-                    @foreach (var day in VisibleDays())
-                    {
-                        var selected = Value?.Date == day;
-                        <button type="button"
-                                class="@Css.Classes("s-cal-day",
-                                           day.Month != _view.Month ? "s-outside" : null,
-                                           selected ? "s-selected" : null,
-                                           day == DateTime.Today ? "s-today" : null,
-                                           day == _focus ? "s-focus" : null)"
-                                tabindex="-1"
-                                role="gridcell"
-                                aria-selected="@(selected ? "true" : "false")"
-                                disabled="@IsOutOfRange(day)"
-                                @onclick="() => PickAsync(day)">
-                            @day.Day
-                        </button>
+                        <div class="s-cal-row" role="row">
+                            @foreach (var day in week)
+                            {
+                                var selected = Value?.Date == day;
+                                <button type="button"
+                                        class="@Css.Classes("s-cal-day",
+                                                   day.Month != _view.Month ? "s-outside" : null,
+                                                   selected ? "s-selected" : null,
+                                                   day == DateTime.Today ? "s-today" : null,
+                                                   day == _focus ? "s-focus" : null)"
+                                        tabindex="-1"
+                                        role="gridcell"
+                                        aria-selected="@(selected ? "true" : "false")"
+                                        disabled="@IsOutOfRange(day)"
+                                        @onclick="() => PickAsync(day)">
+                                    @day.Day
+                                </button>
+                            }
+                        </div>
                     }
                 </div>
 
