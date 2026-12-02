@@ -55,7 +55,7 @@
             <div class="demo-col">
                 <SRadioGroup TValue="string" Items="_plans.Select(p => p.Name)"
                              @bind-Value="_m.Plan" Label="Pick a plan" Required />
-                <GButton Type="submit" Variant="GVariant.Primary">Submit</GButton>
+                <SButton Type="submit" Variant="SVariant.Primary">Submit</SButton>
                 @if (_ok) { <span class="demo-note">Selected: @_m.Plan</span> }
             </div>
         </EditForm>

@@ -73,9 +73,9 @@
         new("Felix Braun", "felix@example.com"),
     };
 
-    async Task<IEnumerable<User>> SearchUsersAsync(string query)
+    async Task<IEnumerable<User>> SearchUsersAsync(string query, CancellationToken ct)
     {
-        await Task.Delay(300); // simulate network
+        await Task.Delay(300, ct); // simulate network
         return _allUsers.Where(u =>
             u.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             u.Email.Contains(query, StringComparison.OrdinalIgnoreCase));
@@ -103,9 +103,9 @@
     </OptionTemplate>
 </SAutocomplete>
 
-async Task<IEnumerable<User>> SearchUsersAsync(string query)
+async Task<IEnumerable<User>> SearchUsersAsync(string query, CancellationToken ct)
 {
-    return await Http.GetFromJsonAsync<User[]>($"/api/users?q={query}");
+    return await Http.GetFromJsonAsync<User[]>($"/api/users?q={Uri.EscapeDataString(query)}", ct) ?? [];
 }
 """;
 }

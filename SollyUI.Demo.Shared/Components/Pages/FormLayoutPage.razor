@@ -23,7 +23,7 @@
                 <SCheckbox @bind-Value="_model.Agree" Label="Принимаю условия" />
             </SFormSection>
 
-            <SFormActions Align="between">
+            <SFormActions Justify="SJustify.Between">
                 <SButton Variant="SVariant.Ghost" Type="button">Отмена</SButton>
                 <SButton Variant="SVariant.Primary" Type="submit" Icon="@SIcons.Check">Сохранить</SButton>
             </SFormActions>
@@ -68,7 +68,7 @@
         <SSwitch @bind-Value="_model.EmailNotif" Label="Email" />
     </SFormSection>
 
-    <SFormActions Align="between">
+    <SFormActions Justify="SJustify.Between">
         <SButton Type="button">Отмена</SButton>
         <SButton Variant="SVariant.Primary" Type="submit">Сохранить</SButton>
     </SFormActions>

@@ -30,9 +30,9 @@
     <DemoBlock Title="Switching" Code="@_switchCode">
         <div class="demo-col">
             <div class="demo-row">
-                <SButton OnClick="@(() => Theme.SetAsync("dark"))" Icon="@SIcons.Moon">Dark</SButton>
-                <SButton OnClick="@(() => Theme.SetAsync("light"))" Icon="@SIcons.Sun">Light</SButton>
-                <SButton OnClick="@(() => Theme.SetAsync("auto"))">Auto (OS)</SButton>
+                <SButton OnClick="@(() => Theme.SetThemeAsync(STheme.Dark))" Icon="@SIcons.Moon">Dark</SButton>
+                <SButton OnClick="@(() => Theme.SetThemeAsync(STheme.Light))" Icon="@SIcons.Sun">Light</SButton>
+                <SButton OnClick="@(() => Theme.SetThemeAsync(STheme.Auto))">Auto (OS)</SButton>
                 <SThemeToggle />
             </div>
             <span class="demo-note">
@@ -83,15 +83,15 @@
         </div>
     </DemoBlock>
 
-    <DemoBlock Title="Custom theme" Code="@_customCode">
+    <DemoBlock Title="Custom palette" Code="@_customCode">
         <p class="demo-note">
-            Define a new <code>[data-solly-theme="…"]</code> block and call
-            <code>Theme.SetAsync("ocean")</code>.
+            Any hue works, not only the presets: call
+            <code>Theme.SetPaletteAsync(hue, saturation, lightness)</code>. The choice is persisted.
         </p>
     </DemoBlock>
 
     <DemoBlock Title="Preventing the flash"
-               Description="Blazor boots after first paint, so the initial theme must be applied by an inline script. This cannot be done from C#."
+               Description="Blazor boots after first paint, so the persisted theme and palette must be applied by a classic script in <head>. This cannot be done from C#."
                Code="@_flashCode">
         <p class="demo-note">See <code>App.razor</code> in this demo.</p>
     </DemoBlock>
@@ -153,7 +153,7 @@
     const string _switchCode = """
 @inject SollyThemeService Theme
 
-<SButton OnClick="@(() => Theme.SetAsync("light"))">Light</SButton>
+<SButton OnClick="@(() => Theme.SetThemeAsync(STheme.Light))">Light</SButton>
 <SButton OnClick="Theme.ToggleAsync">Toggle</SButton>
 <SThemeToggle />
 
@@ -181,25 +181,17 @@
 """;
 
     const string _customCode = """
-[data-solly-theme="ocean"] {
-  --s-surface: rgba(0, 119, 182, 0.12);
-  --s-accent:  #00b4d8;
-  --s-text:    rgba(255, 255, 255, 0.94);
-}
+// ocean blue: hue 195, saturation 100%, lightness 42%
+await Theme.SetPaletteAsync(195, 100, 42);
 
-await Theme.SetAsync("ocean");
+// or a preset
+await Theme.SetPaletteAsync(SPalette.Cyan);
 """;
 
     const string _flashCode = """
-<script>
-  (function () {
-    try {
-      var t = localStorage.getItem('solly-theme') || 'dark';
-      if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-solly-theme', t);
-    } catch (e) { }
-  })();
-</script>
-<link rel="stylesheet" href="_content/Solly.UI/solly.css" />
+<head>
+    <script src="_content/SollyUI/solly-boot.js"></script>
+    <link rel="stylesheet" href="_content/SollyUI/solly.css" />
+</head>
 """;
 }

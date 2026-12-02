@@ -7,16 +7,8 @@
     <base href="/"/>
     <script type="importmap"></script>
 
-    <script>
-        (function () {
-            try {
-                var t = localStorage.getItem('solly-theme') || 'dark';
-                if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-solly-theme', t);
-            } catch (e) {
-            }
-        })();
-    </script>
+    <!-- applies the persisted theme and palette before first paint -->
+    <script src="_content/SollyUI/solly-boot.js"></script>
     <script>
         (function () {
             var redirect = sessionStorage.redirect;
@@ -29,6 +21,7 @@
 
     <link rel="stylesheet" href="_content/SollyUI/solly.css"/>
     <link rel="stylesheet" href="_content/SollyUI.Demo.Shared/app.css"/>
+    <link rel="stylesheet" href="css/demo.css"/>
 </head>
 <body>
 <div id="app">

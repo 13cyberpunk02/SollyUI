@@ -33,13 +33,13 @@
 
     <DemoBlock Title="Placement" Code="@_placeCode">
         <div class="demo-row">
-            <SPopconfirm Message="Сверху" Placement="top" OnConfirm="@(() => {})">
+            <SPopconfirm Message="Сверху" Placement="SPlacement.Top" OnConfirm="@(() => {})">
                 <SButton>Top</SButton>
             </SPopconfirm>
-            <SPopconfirm Message="Справа" Placement="right" OnConfirm="@(() => {})">
+            <SPopconfirm Message="Справа" Placement="SPlacement.Right" OnConfirm="@(() => {})">
                 <SButton>Right</SButton>
             </SPopconfirm>
-            <SPopconfirm Message="Снизу" Placement="bottom" OnConfirm="@(() => {})">
+            <SPopconfirm Message="Снизу" Placement="SPlacement.Bottom" OnConfirm="@(() => {})">
                 <SButton>Bottom</SButton>
             </SPopconfirm>
         </div>
@@ -88,7 +88,7 @@
 """;
 
     const string _placeCode = """
-<SPopconfirm Message="Сверху" Placement="top">…</SPopconfirm>
-<SPopconfirm Message="Справа" Placement="right">…</SPopconfirm>
+<SPopconfirm Message="Сверху" Placement="SPlacement.Top">…</SPopconfirm>
+<SPopconfirm Message="Справа" Placement="SPlacement.Right">…</SPopconfirm>
 """;
 }

@@ -57,7 +57,7 @@
 </DemoPage>
 
 @code {
-    SPopover? _p1, _p2, _p3;
+    SPopover _p1 = default!, _p2 = default!, _p3 = default!;
     string? _picked;
 
     async Task Pick(string action)
@@ -77,7 +77,7 @@
 </SPopover>
 
 @code {
-    SPopover? _pop;
+    SPopover _pop = default!;
 }
 """;
 

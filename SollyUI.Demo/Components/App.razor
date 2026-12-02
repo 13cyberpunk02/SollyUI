@@ -6,24 +6,8 @@
   <title>SollyUI Demo</title>
   <base href="/"/>
 
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem('solly-theme') || 'dark';
-        if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-solly-theme', t);
-
-        var p = localStorage.getItem('solly-palette');
-        if (p) {
-          var a = JSON.parse(p);
-          document.documentElement.style.setProperty('--s-h', String(a[0]));
-          document.documentElement.style.setProperty('--s-s', a[1] + '%');
-          document.documentElement.style.setProperty('--s-l', a[2] + '%');
-        }
-      } catch (e) {
-      }
-    })();
-  </script>
+  <!-- applies the persisted theme and palette before first paint -->
+  <script src="_content/SollyUI/solly-boot.js"></script>
 
   <link rel="stylesheet" href="_content/SollyUI/solly.css"/>
   <link rel="stylesheet" href="_content/SollyUI.Demo.Shared/app.css" />

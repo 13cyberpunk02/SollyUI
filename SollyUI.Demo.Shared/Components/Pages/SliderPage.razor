@@ -33,7 +33,7 @@
                Description="Fires on release, not while dragging. Use it to avoid hammering an API."
                Code="@_endCode">
         <div class="demo-col">
-            <SSlider @bind-Value="_c" Label="Drag me" OnChangeEnd="OnEnd" />
+            <SSlider @bind-Value="_c" @bind-Value:after="() => _inputs++" Label="Drag me" OnChangeEnd="OnEnd" />
             <span class="demo-note">
                 Input events: @_inputs · Change-end events: @_ends
             </span>

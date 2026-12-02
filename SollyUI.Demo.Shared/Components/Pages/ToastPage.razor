@@ -114,7 +114,7 @@
     void SetPos(SToastPosition p) => _layout?.SetToastPosition(p);
 
     void Show(int ms, string text) =>
-        Toast.Show(new SToastMessage { Text = text, DurationMs = ms, Level = SToastLevel.Info });
+        Toast.Show(new SToastMessage { Text = text, DurationMs = ms, Color = SColor.Info });
 
     async Task DeleteAsync()
     {
@@ -126,7 +126,7 @@
         Toast.Show(new SToastMessage
         {
             Text = $"\"{removed}\" deleted",
-            Level = SToastLevel.Info,
+            Color = SColor.Info,
             DurationMs = 6000,
             ActionText = "Undo",
             OnAction = () =>
@@ -145,7 +145,7 @@
         {
             Title = "Exporting",
             Text = "Your report is being generated…",
-            Level = SToastLevel.Info,
+            Color = SColor.Info,
             DurationMs = 3000,
             Dismissible = false
         });

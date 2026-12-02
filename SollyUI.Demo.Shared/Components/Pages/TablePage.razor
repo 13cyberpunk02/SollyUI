@@ -51,7 +51,7 @@
                 </div>
             </SColumn>
             <SColumn TItem="Employee" Title="Status" Align="SAlign.Center">
-                <SBadge Level="@(context.Active ? SBadgeLevel.Success : SBadgeLevel.Neutral)">
+                <SBadge Color="@(context.Active ? SColor.Success : SColor.Neutral)">
                     @(context.Active ? "Active" : "On leave")
                 </SBadge>
             </SColumn>
@@ -227,7 +227,7 @@
     }
     
     const string _pagerCode = """
-                              <GPagination Page="_page"
+                              <SPagination Page="_page"
                                            PageChanged="@((int p) => _page = p)"
                                            PageSize="10"
                                            TotalItems="237"
@@ -264,7 +264,7 @@
 
     const string _tmplCode = """
 <SColumn TItem="Employee" Title="Status" Align="SAlign.Center">
-    <SBadge Level="@(context.Active ? SBadgeLevel.Success : SBadgeLevel.Neutral)">
+    <SBadge Color="@(context.Active ? SColor.Success : SColor.Neutral)">
         @(context.Active ? "Active" : "On leave")
     </SBadge>
 </SColumn>

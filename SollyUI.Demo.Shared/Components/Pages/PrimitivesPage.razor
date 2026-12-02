@@ -6,11 +6,11 @@
     <DemoBlock Title="Chip levels" Code="@_chipCode">
         <div class="demo-row">
             <SChip>Accent</SChip>
-            <SChip Level="SChipLevel.Neutral">Neutral</SChip>
-            <SChip Level="SChipLevel.Success">Success</SChip>
-            <SChip Level="SChipLevel.Warning">Warning</SChip>
-            <SChip Level="SChipLevel.Error">Error</SChip>
-            <SChip Level="SChipLevel.Info">Info</SChip>
+            <SChip Color="SColor.Neutral">Neutral</SChip>
+            <SChip Color="SColor.Success">Success</SChip>
+            <SChip Color="SColor.Warning">Warning</SChip>
+            <SChip Color="SColor.Error">Error</SChip>
+            <SChip Color="SColor.Info">Info</SChip>
         </div>
     </DemoBlock>
 
@@ -31,7 +31,7 @@
 
     <DemoBlock Title="With icon & avatar" Code="@_iconCode">
         <div class="demo-row">
-            <SChip Icon="@SIcons.Check" Level="SChipLevel.Success">Verified</SChip>
+            <SChip Icon="@SIcons.Check" Color="SColor.Success">Verified</SChip>
             <SChip Icon="@SIcons.Bell">Subscribed</SChip>
             <SChip AvatarSrc="https://i.pravatar.cc/40?img=8">Anna M.</SChip>
         </div>
@@ -99,13 +99,13 @@
 
     const string _chipCode = """
 <SChip>Accent</SChip>
-<SChip Level="SChipLevel.Success">Success</SChip>
+<SChip Color="SColor.Success">Success</SChip>
 """;
 
     const string _removeCode = """@foreach (var tag in _tags){<SChip Removable OnRemove="@(() => _tags.Remove(tag))">@tag</SChip>}""";
 
     const string _iconCode = """
-<SChip Icon="@SIcons.Check" Level="SChipLevel.Success">Verified</SChip>
+<SChip Icon="@SIcons.Check" Color="SColor.Success">Verified</SChip>
 <SChip AvatarSrc="https://…">Anna M.</SChip>
 """;
 

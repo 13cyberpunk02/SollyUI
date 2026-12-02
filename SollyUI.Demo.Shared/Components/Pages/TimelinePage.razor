@@ -4,12 +4,12 @@
 
     <DemoBlock Title="Basic" Code="@_basicCode">
         <STimeline>
-            <STimelineItem Title="Заказ создан" Time="10:24" Level="STimelineLevel.Accent" Icon="@SIcons.Check" />
-            <STimelineItem Title="Оплата подтверждена" Time="10:26" Level="STimelineLevel.Success" Icon="@SIcons.Check" />
+            <STimelineItem Title="Заказ создан" Time="10:24" Color="SColor.Accent" Icon="@SIcons.Check" />
+            <STimelineItem Title="Оплата подтверждена" Time="10:26" Color="SColor.Success" Icon="@SIcons.Check" />
             <STimelineItem Title="Сборка на складе" Time="11:30">
                 Товары комплектуются. Ожидается отгрузка сегодня.
             </STimelineItem>
-            <STimelineItem Title="Доставка" Time="Завтра" Level="STimelineLevel.Muted" />
+            <STimelineItem Title="Доставка" Time="Завтра" Color="SColor.Neutral" />
         </STimeline>
     </DemoBlock>
 
@@ -17,7 +17,7 @@
                Description="Произвольный контент внутри пунктов."
                Code="@_feedCode">
         <STimeline>
-            <STimelineItem Time="2 мин назад" Level="STimelineLevel.Accent" Icon="@SIcons.Type">
+            <STimelineItem Time="2 мин назад" Color="SColor.Accent" Icon="@SIcons.Type">
                 <div style="display:flex;align-items:center;gap:10px;">
                     <SAvatar Name="Anna Meyer" Size="SAvatarSize.Small" />
                     <div>
@@ -26,10 +26,10 @@
                 </div>
             </STimelineItem>
             <STimelineItem Time="1 час назад" Icon="@SIcons.Clipboard">
-                <strong>Boris</strong> открыл pull request <SBadge Level="SBadgeLevel.Info" Mono>#142</SBadge>
+                <strong>Boris</strong> открыл pull request <SBadge Color="SColor.Info" Mono>#142</SBadge>
             </STimelineItem>
-            <STimelineItem Time="Вчера" Level="STimelineLevel.Success" Icon="@SIcons.Check">
-                Релиз <SBadge Level="SBadgeLevel.Neutral" Mono>v0.3.0</SBadge> опубликован.
+            <STimelineItem Time="Вчера" Color="SColor.Success" Icon="@SIcons.Check">
+                Релиз <SBadge Color="SColor.Neutral" Mono>v0.3.0</SBadge> опубликован.
             </STimelineItem>
         </STimeline>
     </DemoBlock>
@@ -37,11 +37,11 @@
     <DemoBlock Title="Statuses" Code="@_statusCode">
         <STimeline>
             <STimelineItem Title="Default" />
-            <STimelineItem Title="Accent" Level="STimelineLevel.Accent" />
-            <STimelineItem Title="Success" Level="STimelineLevel.Success" />
-            <STimelineItem Title="Warning" Level="STimelineLevel.Warning" />
-            <STimelineItem Title="Danger" Level="STimelineLevel.Danger" />
-            <STimelineItem Title="Muted" Level="STimelineLevel.Muted" />
+            <STimelineItem Title="Accent" Color="SColor.Accent" />
+            <STimelineItem Title="Success" Color="SColor.Success" />
+            <STimelineItem Title="Warning" Color="SColor.Warning" />
+            <STimelineItem Title="Danger" Color="SColor.Error" />
+            <STimelineItem Title="Muted" Color="SColor.Neutral" />
         </STimeline>
     </DemoBlock>
 
@@ -51,27 +51,27 @@
     const string _basicCode = """
 <STimeline>
     <STimelineItem Title="Заказ создан" Time="10:24"
-                   Level="STimelineLevel.Accent" Icon="@SIcons.Check" />
+                   Color="SColor.Accent" Icon="@SIcons.Check" />
     <STimelineItem Title="Оплата" Time="10:26"
-                   Level="STimelineLevel.Success" Icon="@SIcons.Check" />
+                   Color="SColor.Success" Icon="@SIcons.Check" />
     <STimelineItem Title="Сборка" Time="11:30">
         Товары комплектуются.
     </STimelineItem>
     <STimelineItem Title="Доставка" Time="Завтра"
-                   Level="STimelineLevel.Muted" />
+                   Color="SColor.Neutral" />
 </STimeline>
 """;
 
     const string _feedCode = """
-<STimelineItem Time="2 мин назад" Level="STimelineLevel.Accent" Icon="@SIcons.Type">
+<STimelineItem Time="2 мин назад" Color="SColor.Accent" Icon="@SIcons.Type">
     <SAvatar Name="Anna Meyer" Size="SAvatarSize.Small" />
     <strong>Anna</strong> закоммитила fix
 </STimelineItem>
 """;
 
     const string _statusCode = """
-<STimelineItem Title="Success" Level="STimelineLevel.Success" />
-<STimelineItem Title="Warning" Level="STimelineLevel.Warning" />
-<STimelineItem Title="Danger" Level="STimelineLevel.Danger" />
+<STimelineItem Title="Success" Color="SColor.Success" />
+<STimelineItem Title="Warning" Color="SColor.Warning" />
+<STimelineItem Title="Danger" Color="SColor.Error" />
 """;
 }

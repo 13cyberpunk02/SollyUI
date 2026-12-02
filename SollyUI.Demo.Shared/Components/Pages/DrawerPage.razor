@@ -19,7 +19,7 @@
         <SDrawer @bind-Open="_right" Side="SDrawerSide.Right" Title="Детали">
             <ChildContent>
                 <p>Панель справа — типичное место для деталей записи или фильтров.</p>
-                <SAlert Level="SAlertLevel.Info" Soft>Escape или клик по фону закроют панель.</SAlert>
+                <SAlert Color="SColor.Info" Soft>Escape или клик по фону закроют панель.</SAlert>
             </ChildContent>
             <FooterContent>
                 <SButton Variant="SVariant.Ghost" OnClick="@(() => _right = false)">Отмена</SButton>

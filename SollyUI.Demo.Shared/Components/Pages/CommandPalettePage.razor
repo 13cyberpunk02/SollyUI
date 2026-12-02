@@ -10,7 +10,7 @@
             <SButton Icon="@SIcons.Search" OnClick="@(() => _palette!.OpenAsync())">
                 Открыть палитру
             </SButton>
-            <SBadge Level="SBadgeLevel.Neutral" Mono>⌘K</SBadge>
+            <SBadge Color="SColor.Neutral" Mono>⌘K</SBadge>
         </div>
     </DemoBlock>
 
@@ -93,9 +93,9 @@
     }
 
     // simulate a server-backed search
-    async Task<IEnumerable<SCommand>> SearchAsync(string query)
+    async Task<IEnumerable<SCommand>> SearchAsync(string query, CancellationToken ct)
     {
-        await Task.Delay(220);
+        await Task.Delay(220, ct);
         var pool = new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel" };
         return pool
             .Where(x => string.IsNullOrEmpty(query) || x.Contains(query, StringComparison.OrdinalIgnoreCase))
@@ -126,9 +126,9 @@
     const string _asyncCode = """
 <SCommandPalette SearchProvider="SearchAsync" />
 
-async Task<IEnumerable<SCommand>> SearchAsync(string query)
+async Task<IEnumerable<SCommand>> SearchAsync(string query, CancellationToken ct)
 {
-    var res = await Http.GetFromJsonAsync<...>(...);
+    var res = await Http.GetFromJsonAsync<...>(..., ct);
     return res.Select(x => new SCommand { Title = x.Name, ... });
 }
 """;

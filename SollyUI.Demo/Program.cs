@@ -1,4 +1,5 @@
 using Solly.UI;
+using Solly.UI.Core;
 using SollyUI.Demo.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-builder.Services.AddSollyUI(o => o.Theme = "dark");
+builder.Services.AddSollyUI(o => o.Theme = STheme.Dark);
 
 var app = builder.Build();
 

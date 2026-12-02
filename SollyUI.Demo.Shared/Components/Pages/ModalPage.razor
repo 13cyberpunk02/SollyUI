@@ -175,7 +175,7 @@
         public string? Bio { get; set; }
     }
 
-    SModal? _basic, _confirm, _sm, _md, _lg, _full, _form, _long, _locked, _guard, _custom;
+    SModal _basic = default!, _confirm = default!, _sm = default!, _md = default!, _lg = default!, _full = default!, _form = default!, _long = default!, _locked = default!, _guard = default!, _custom = default!;
 
     bool? _confirmed;
     string? _saved;
@@ -222,7 +222,7 @@
 </SModal>
 
 @code {
-    SModal? _modal;
+    SModal _modal = default!;
 }
 """;
 
@@ -238,7 +238,7 @@
 </SModal>
 
 @code {
-    SModal? _confirm;
+    SModal _confirm = default!;
 
     async Task ConfirmAsync()
     {

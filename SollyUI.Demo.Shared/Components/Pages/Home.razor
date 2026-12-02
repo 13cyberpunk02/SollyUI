@@ -5,8 +5,8 @@
 
     <div class="demo-row" style="margin-bottom:32px;">
         <SBadge Pulse>Blazor Kit</SBadge>
-        <SBadge Level="SBadgeLevel.Info" Mono>v0.3.0</SBadge>
-        <SBadge Level="SBadgeLevel.Neutral">WASM · Server</SBadge>
+        <SBadge Color="SColor.Info" Mono>v0.3.0</SBadge>
+        <SBadge Color="SColor.Neutral">WASM · Server</SBadge>
     </div>
 
     <div class="s-card-grid" style="--s-card-min:17rem;">
@@ -48,9 +48,9 @@
                     <SSlider @bind-Value="_quota" Label="Monthly quota"
                              Min="0" Max="100" Format="@(v => $"{v:0}%")" />
                     <div class="demo-row" style="gap:8px;">
-                        <SBadge Level="SBadgeLevel.Success">42k ok</SBadge>
-                        <SBadge Level="SBadgeLevel.Warning">318 slow</SBadge>
-                        <SBadge Level="SBadgeLevel.Error">12 failed</SBadge>
+                        <SBadge Color="SColor.Success">42k ok</SBadge>
+                        <SBadge Color="SColor.Warning">318 slow</SBadge>
+                        <SBadge Color="SColor.Error">12 failed</SBadge>
                     </div>
                 </div>
             </ChildContent>

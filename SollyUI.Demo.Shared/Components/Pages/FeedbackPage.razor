@@ -4,16 +4,16 @@
 
     <DemoBlock Title="Alert levels" Code="@_alertCode">
         <div class="demo-col" style="max-width:none;gap:12px;">
-            <SAlert Level="SAlertLevel.Info" Title="Обновление доступно">
+            <SAlert Color="SColor.Info" Title="Обновление доступно">
                 Версия 0.3.0 вышла с новыми компонентами.
             </SAlert>
-            <SAlert Level="SAlertLevel.Success" Title="Сохранено">
+            <SAlert Color="SColor.Success" Title="Сохранено">
                 Изменения применены.
             </SAlert>
-            <SAlert Level="SAlertLevel.Warning" Title="Заканчивается квота">
+            <SAlert Color="SColor.Warning" Title="Заканчивается квота">
                 Использовано 92% лимита API.
             </SAlert>
-            <SAlert Level="SAlertLevel.Error" Title="Ошибка деплоя">
+            <SAlert Color="SColor.Error" Title="Ошибка деплоя">
                 Сборка 1285 упала на этапе тестов.
             </SAlert>
         </div>
@@ -21,13 +21,13 @@
 
     <DemoBlock Title="Soft & dismissible" Code="@_softCode">
         <div class="demo-col" style="max-width:none;gap:12px;">
-            <SAlert Level="SAlertLevel.Info" Soft>
+            <SAlert Color="SColor.Info" Soft>
                 Приглушённый фон с цветной полосой слева.
             </SAlert>
-            <SAlert Level="SAlertLevel.Warning" Soft Dismissible Title="Закрывается">
+            <SAlert Color="SColor.Warning" Soft Dismissible Title="Закрывается">
                 Нажми крестик справа.
             </SAlert>
-            <SAlert Level="SAlertLevel.Success">
+            <SAlert Color="SColor.Success">
                 <ActionContent>
                     <SButton Variant="SVariant.Ghost">Отменить</SButton>
                 </ActionContent>
@@ -80,8 +80,8 @@
     <DemoBlock Title="Linear progress" Code="@_progressCode">
         <div class="demo-col" style="max-width:none;gap:18px;">
             <SProgress Value="_p" Max="100" Label="Загрузка" ShowValue />
-            <SProgress Value="72" Level="SAlertLevel.Success" Label="Storage" ShowValue />
-            <SProgress Value="92" Level="SAlertLevel.Warning" Label="API quota" ShowValue />
+            <SProgress Value="72" Color="SColor.Success" Label="Storage" ShowValue />
+            <SProgress Value="92" Color="SColor.Warning" Label="API quota" ShowValue />
             <SProgress Indeterminate Label="Обработка…" />
 
             <div class="demo-row">
@@ -94,8 +94,8 @@
     <DemoBlock Title="Circular progress" Code="@_ringCode">
         <div class="demo-row" style="gap:28px;">
             <SProgress Circular Value="_p" ShowValue />
-            <SProgress Circular Value="66" Level="SAlertLevel.Success" ShowValue Diameter="72" />
-            <SProgress Circular Value="88" Level="SAlertLevel.Warning" ShowValue
+            <SProgress Circular Value="66" Color="SColor.Success" ShowValue Diameter="72" />
+            <SProgress Circular Value="88" Color="SColor.Warning" ShowValue
                        Format="@(v => $"{v:0}%")" />
             <SProgress Circular Indeterminate Diameter="48" />
         </div>
@@ -107,19 +107,19 @@
     double _p = 40;
 
     const string _alertCode = """
-<SAlert Level="SAlertLevel.Warning" Title="Заканчивается квота">
+<SAlert Color="SColor.Warning" Title="Заканчивается квота">
     Использовано 92% лимита API.
 </SAlert>
 """;
 
     const string _softCode = """
-<SAlert Level="SAlertLevel.Info" Soft>Приглушённый вариант.</SAlert>
+<SAlert Color="SColor.Info" Soft>Приглушённый вариант.</SAlert>
 
-<SAlert Level="SAlertLevel.Warning" Soft Dismissible Title="Закрывается">
+<SAlert Color="SColor.Warning" Soft Dismissible Title="Закрывается">
     Нажми крестик.
 </SAlert>
 
-<SAlert Level="SAlertLevel.Success">
+<SAlert Color="SColor.Success">
     <ActionContent><SButton Variant="SVariant.Ghost">Отменить</SButton></ActionContent>
     <ChildContent>Файл удалён.</ChildContent>
 </SAlert>
@@ -151,7 +151,7 @@
 
     const string _progressCode = """
 <SProgress Value="72" Max="100" Label="Storage" ShowValue />
-<SProgress Value="92" Level="SAlertLevel.Warning" ShowValue />
+<SProgress Value="92" Color="SColor.Warning" ShowValue />
 <SProgress Indeterminate Label="Обработка…" />
 """;
 

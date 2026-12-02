@@ -53,7 +53,7 @@
         <div class="demo-header-preview">
             <SHeader Title="Dashboard">
                 <StartContent>
-                    <SBadge Level="SBadgeLevel.Neutral" Mono>prod</SBadge>
+                    <SBadge Color="SColor.Neutral" Mono>prod</SBadge>
                 </StartContent>
                 <ChildContent>
                     <SButton Variant="SVariant.Ghost" Icon="@SIcons.Search" />
@@ -94,7 +94,7 @@
     const string _liveCode = """
 <SShell Floating>
     <SidebarContent>
-        <GSidebar>
+        <SSidebar>
             <BrandContent>
                 <span class="brand-dot"></span>
                 Solly UI
@@ -107,7 +107,7 @@
             <FooterContent>
                 <SCollapseButton />
             </FooterContent>
-        </GSidebar>
+        </SSidebar>
     </SidebarContent>
 
     <HeaderContent>
@@ -133,7 +133,7 @@
 """;
 
     const string _sidebarCode = """
-<GSidebar>
+<SSidebar>
     <BrandContent>
         Логотип и название
     </BrandContent>
@@ -147,7 +147,7 @@
     <FooterContent>
         <SCollapseButton />
     </FooterContent>
-</GSidebar>
+</SSidebar>
 """;
 
     const string _navCode = """
@@ -164,7 +164,7 @@
     const string _headerCode = """
 <SHeader Title="Dashboard">
     <StartContent>
-        <SBadge Level="SBadgeLevel.Neutral" Mono>prod</SBadge>
+        <SBadge Color="SColor.Neutral" Mono>prod</SBadge>
     </StartContent>
     <ChildContent>
         <SButton Variant="SVariant.Ghost" Icon="@SIcons.Search" />
@@ -174,7 +174,7 @@
 """;
 
     const string _collapseCode = """
-@* внутри GSidebar FooterContent *@
+@* inside SSidebar FooterContent *@
 <SCollapseButton />
 
 @* ширины настраиваются на SShell *@
