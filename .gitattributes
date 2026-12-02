@@ -1,0 +1,13 @@
+# Text files are stored with LF in the repository; the working copy follows
+# each developer's core.autocrlf (CRLF on Windows, LF elsewhere).
+* text=auto
+
+# Shell scripts must keep LF even on Windows checkouts
+*.sh text eol=lf
+
+# Binary assets: never touch line endings, no textual diffs
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
