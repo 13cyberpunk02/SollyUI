@@ -24,28 +24,19 @@ Register the services in `Program.cs`:
 ```csharp
 using Solly.UI;
 
-builder.Services.AddSolly.UI(options =>
+builder.Services.AddSollyUI(options =>
 {
-    options.Theme = "dark";          // "dark" | "light"
+    options.Theme = STheme.Dark;     // Dark | Light | Auto (follows the OS)
     options.Palette = SPalette.Teal; // accent hue
 });
 ```
 
-Reference the stylesheet in your host page (`App.razor`, `_Host.cshtml`, or `index.html`):
+Add to the `<head>` of your host page (`App.razor` or `index.html`):
 
 ```html
+<!-- applies the persisted theme and palette before first paint (no flash) -->
+<script src="_content/SollyUI/solly-boot.js"></script>
 <link rel="stylesheet" href="_content/SollyUI/solly.css"/>
-```
-
-To avoid a flash of the wrong theme on first paint, apply the stored theme before Blazor boots — add this to the `<head>` of your host page:
-
-```html
-<script>
-    (function () {
-        var t = localStorage.getItem('solly-theme') || 'dark';
-        document.documentElement.setAttribute('data-solly-theme', t);
-    })();
-</script>
 ```
 
 Add the usings to `_Imports.razor`:
@@ -54,6 +45,7 @@ Add the usings to `_Imports.razor`:
 @using Solly.UI
 @using Solly.UI.Components
 @using Solly.UI.Core
+@using Solly.UI.Icons
 ```
 
 ## Quick start
@@ -62,13 +54,22 @@ Add the usings to `_Imports.razor`:
 <SButton Variant="SVariant.Primary" Icon="@SIcons.Check">Save</SButton>
 
 <SCard Title="Revenue" Eyebrow="LAST 30 DAYS">
-    <SProgress Value="72" Level="SAlertLevel.Success" ShowValue Label="Storage" />
+    <SProgress Value="72" Color="SColor.Success" ShowValue Label="Storage" />
 </SCard>
 
-<SAlert Level="SAlertLevel.Warning" Title="Heads up" Dismissible>
+<SAlert Color="SColor.Warning" Title="Heads up" Dismissible>
     You're using 92% of your quota.
 </SAlert>
 ```
+
+## Conventions
+
+- **Colors.** Every status-colored component takes `Color` of type `SColor`: `Accent`, `Neutral`, `Info`, `Success`, `Warning`, `Error`.
+- **Placement.** Floating elements take `Placement` (`SPlacement`) and `Align` (`SAlign`), and flip to the other side when there is no room.
+- **Binding.** Stateful components support two-way binding: `@bind-Value`, `@bind-Open`, `@bind-Current`, `@bind-Size`, `@bind-ActiveId`. The bound value is only re-applied when the parent changes it.
+- **Forms.** All inputs share one base: `Label`, `Hint`, `Disabled`, `Required`, and validation through `EditContext` (`SForm` or `EditForm`). Extra attributes (`name`, `autocomplete`, `data-*`, …) go to the native input element, not the wrapper.
+- **Text.** Built-in strings are English (`"Cancel"`, `"No results"`, `"Previous page"` …); every one is a parameter you can override for localization.
+- **Async sources.** Search and data providers receive a `CancellationToken`; a newer query cancels the previous one.
 
 ---
 
@@ -96,12 +97,13 @@ Everything derives from a single accent hue expressed as three CSS custom proper
 
 Pick a preset or a custom hue at runtime:
 
-```csharp
+```razor
 @inject SollyThemeService Theme
 
 <SButton OnClick="@(() => Theme.SetPaletteAsync(SPalette.Violet))">Violet</SButton>
 <SButton OnClick="@(() => Theme.SetPaletteAsync(280, 90, 60))">Custom</SButton>
-<SButton OnClick="@(() => Theme.ToggleAsync())">Toggle dark/light</SButton>
+<SButton OnClick="@(() => Theme.SetThemeAsync(STheme.Auto))">Follow the OS</SButton>
+<SButton OnClick="Theme.ToggleAsync">Toggle dark/light</SButton>
 ```
 
 Built-in palettes: `Teal` (default), `Cyan`, `Violet`, `Magenta`, `Amber`, `Lime`, plus `Custom`. Theme and palette choices persist to `localStorage`.

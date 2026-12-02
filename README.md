@@ -13,8 +13,8 @@ A glassmorphism + neon component library for Blazor — frosted-glass surfaces, 
 ![SollyUI with dark theme](https://raw.githubusercontent.com/13cyberpunk02/SollyUI/refs/heads/main/Solly.UI/CommonFiles/1.jpg)
 # SollyUI with light theme
 ![SollyUI with light theme](https://raw.githubusercontent.com/13cyberpunk02/SollyUI/refs/heads/main/Solly.UI/CommonFiles/2.jpg)
-# Simple page from exmpale project
-![Simple page from exmpale project](https://raw.githubusercontent.com/13cyberpunk02/SollyUI/refs/heads/main/Solly.UI/CommonFiles/3.jpg)
+# Simple page from the example project
+![Simple page from the example project](https://raw.githubusercontent.com/13cyberpunk02/SollyUI/refs/heads/main/Solly.UI/CommonFiles/3.jpg)
 
 ## Install
 
@@ -28,26 +28,26 @@ See the [library README](Solly.UI/README.md) for setup, usage, and the full comp
 
 | Project | Description |
 |---|---|
-| [`Solly.UI`](src/SollyUI) | The component library. This is what ships to NuGet. |
-| [`SollyUI.Demo.Shared`](src/SollyUI.Demo.Shared) | Razor Class Library with the demo pages, shared by both hosts. |
-| [`SollyUI.Demo`](src/SollyUI.Demo) | Blazor **Server** host for the demo. |
-| [`SollyUI.Demo.Wasm`](src/SollyUI.Demo.Wasm) | Blazor **WebAssembly** host for the demo. |
-| [`SollyUI.Tests`](tests/SollyUI.Tests) | bUnit + xUnit test suite. |
+| [`Solly.UI`](Solly.UI) | The component library. This is what ships to NuGet. |
+| [`SollyUI.Demo.Shared`](SollyUI.Demo.Shared) | Razor Class Library with the demo pages, shared by both hosts. |
+| [`SollyUI.Demo`](SollyUI.Demo) | Blazor **Server** host for the demo. |
+| [`SollyUI.Demo.Wasm`](SollyUI.Demo.Wasm) | Blazor **WebAssembly** host for the demo. |
+| [`SollyUI.Tests`](SollyUI.Tests) | bUnit + xUnit test suite. |
 
-> Paths above assume a `src/` and `tests/` layout — adjust the links if your folders differ.
+Package versions are managed centrally in `Directory.Packages.props`; shared build settings live in `Directory.Build.props`. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Running the demo
 
 Server:
 
 ```bash
-dotnet run --project src/SollyUI.Demo
+dotnet run --project SollyUI.Demo
 ```
 
 WebAssembly:
 
 ```bash
-dotnet run --project src/SollyUI.Demo.Wasm
+dotnet run --project SollyUI.Demo.Wasm
 ```
 
 Both hosts render the same demo pages from `SollyUI.Demo.Shared`, proving the components work identically under Server and WASM.
