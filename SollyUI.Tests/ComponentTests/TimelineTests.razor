@@ -66,7 +66,7 @@
     public void Accent_level_applies_class()
     {
         var cut = Render(@<STimeline>
-                             <STimelineItem Title="A" Level="STimelineLevel.Accent" />
+                             <STimelineItem Title="A" Color="SColor.Accent" />
                          </STimeline>);
         cut.Find(".s-tl-item").ClassList.Should().Contain("s-tl-accent");
     }
@@ -75,18 +75,18 @@
     public void Success_level_applies_class()
     {
         var cut = Render(@<STimeline>
-                             <STimelineItem Title="A" Level="STimelineLevel.Success" />
+                             <STimelineItem Title="A" Color="SColor.Success" />
                          </STimeline>);
         cut.Find(".s-tl-item").ClassList.Should().Contain("s-tl-success");
     }
 
     [Fact]
-    public void Danger_level_applies_class()
+    public void Error_color_applies_class()
     {
         var cut = Render(@<STimeline>
-                             <STimelineItem Title="A" Level="STimelineLevel.Danger" />
+                             <STimelineItem Title="A" Color="SColor.Error" />
                          </STimeline>);
-        cut.Find(".s-tl-item").ClassList.Should().Contain("s-tl-danger");
+        cut.Find(".s-tl-item").ClassList.Should().Contain("s-tl-error");
     }
 
     [Fact]

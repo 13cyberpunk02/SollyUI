@@ -93,7 +93,7 @@
     {
         var invoked = false;
         var items = Sample();
-        items[2].OnInvoke = () => { invoked = true; return Task.CompletedTask; };
+        items[2] = items[2] with { OnInvoke = () => { invoked = true; return Task.CompletedTask; } };
 
         var cut = RenderPalette(items);
         await cut.InvokeAsync(() => cut.Instance.OpenAsync());
@@ -127,8 +127,8 @@
     {
         var invoked = false;
         var items = Sample();
-        items[0].Disabled = true;
-        items[0].OnInvoke = () => { invoked = true; return Task.CompletedTask; };
+        items[0] = items[0] with { Disabled = true };
+        items[0] = items[0] with { OnInvoke = () => { invoked = true; return Task.CompletedTask; } };
 
         var cut = RenderPalette(items);
         await cut.InvokeAsync(() => cut.Instance.OpenAsync());

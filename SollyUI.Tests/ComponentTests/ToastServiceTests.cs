@@ -23,22 +23,22 @@ public class ToastServiceTests
         svc.Success("Saved");
 
         svc.Items.Should().HaveCount(1);
-        svc.Items[0].Level.Should().Be(SToastLevel.Success);
+        svc.Items[0].Color.Should().Be(SColor.Success);
         raised.Should().Be(1);
     }
 
     [Theory]
-    [InlineData(SToastLevel.Info)]
-    [InlineData(SToastLevel.Success)]
-    [InlineData(SToastLevel.Warning)]
-    [InlineData(SToastLevel.Error)]
-    public void Each_level_can_be_shown(SToastLevel level)
+    [InlineData(SColor.Info)]
+    [InlineData(SColor.Success)]
+    [InlineData(SColor.Warning)]
+    [InlineData(SColor.Error)]
+    public void Each_color_can_be_shown(SColor level)
     {
         var svc = new SToastService();
 
-        svc.Show(new SToastMessage { Text = "x", Level = level });
+        svc.Show(new SToastMessage { Text = "x", Color = level });
 
-        svc.Items[0].Level.Should().Be(level);
+        svc.Items[0].Color.Should().Be(level);
     }
 
     [Fact]

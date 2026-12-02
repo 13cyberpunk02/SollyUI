@@ -1,0 +1,139 @@
+@inherits SollyTestContext
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.Extensions.DependencyInjection
+
+@* Tests for bugs fixed in 0.4.0. Each one failed on 0.3.x. *@
+
+@code {
+    private static T WithCulture<T>(string name, Func<T> action)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo(name);
+        try { return action(); }
+        finally { CultureInfo.CurrentCulture = previous; }
+    }
+
+    [Fact]
+    public void Icon_stroke_width_ignores_current_culture()
+    {
+        // ru-RU used to render stroke-width="1,6", which browsers reject
+        var width = WithCulture("ru-RU", () =>
+            RenderC<SIcon>(p => p.Add(x => x.Name, SIcons.Check).Add(x => x.Weight, 1.6))
+                .Find("svg").GetAttribute("stroke-width"));
+
+        width.Should().Be("1.6");
+    }
+
+    [Fact]
+    public void Css_helpers_are_culture_invariant()
+    {
+        WithCulture("de-DE", () => Css.Num(12.5)).Should().Be("12.5");
+        Css.Styles("width:10px", null, "", "height:4px").Should().Be("width:10px;height:4px;");
+        Css.Styles(null, "").Should().BeNull();
+        Css.Classes("a", null, "", "b").Should().Be("a b");
+    }
+
+    [Theory]
+    [InlineData("form-layout", false)]
+    [InlineData("form", true)]
+    [InlineData("form/advanced", true)]
+    public void NavLink_prefix_match_respects_segment_boundaries(string path, bool active)
+    {
+        // "form" used to be active on "form-layout"
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+
+        var cut = RenderC<SNavLink>(p => p
+            .Add(x => x.Href, "form")
+            .Add(x => x.Match, NavLinkMatch.Prefix));
+
+        cut.Find("a").ClassList.Contains("s-active").Should().Be(active);
+    }
+
+    [Fact]
+    public async Task Popover_sends_placement_align_and_offset_to_js()
+    {
+        // Placement and offset parameters used to be ignored
+        var cut = RenderC<SPopover>(p => p
+            .Add(x => x.Placement, SPlacement.Top)
+            .Add(x => x.Align, SAlign.End)
+            .Add(x => x.Offset, 12)
+            .Add(x => x.ChildContent, "<p>panel</p>"));
+
+        await cut.InvokeAsync(() => cut.Instance.OpenAsync());
+
+        var options = Module.Invocations["position"].Should().ContainSingle().Subject.Arguments[2]!.ToString();
+        options.Should().Contain("Placement = top").And.Contain("Align = end").And.Contain("Gap = 12");
+    }
+
+    [Fact]
+    public void Toast_items_is_a_snapshot()
+    {
+        // Items used to expose the live list, so enumerating it during Show/Remove threw
+        var toasts = new SToastService();
+        toasts.Info("one");
+
+        var snapshot = toasts.Items;
+        toasts.Info("two");
+
+        snapshot.Should().HaveCount(1);
+        toasts.Items.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Numeric_converter_rounds_into_integer_types()
+    {
+        NumericConverter.FromDecimal<int>(2.6m).Should().Be(3);
+        NumericConverter.FromDecimal<int?>(2.4m).Should().Be(2);
+        NumericConverter.FromDouble<decimal>(0.1).Should().Be(0.1m);
+    }
+
+    [Fact]
+    public async Task Modal_close_is_idempotent()
+    {
+        // a double click on the X used to run the close sequence twice
+        var closed = 0;
+        var cut = RenderC<SModal>(p => p
+            .Add(x => x.Title, "T")
+            .Add(x => x.OpenChanged, EventCallback.Factory.Create<bool>(this, open => { if (!open) closed++; })));
+
+        await cut.InvokeAsync(() => cut.Instance.OpenAsync());
+        await cut.InvokeAsync(() => Task.WhenAll(cut.Instance.CloseAsync(), cut.Instance.CloseAsync()));
+
+        closed.Should().Be(1);
+        cut.FindAll(".s-modal").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Carousel_clamps_current_slide_when_slides_are_removed()
+    {
+        // slides used to stay registered after removal, and the index pointed past the end
+        RenderFragment Slides(int count) => @<text>
+            @for (var i = 0; i < count; i++)
+            {
+                var label = ((char)('A' + i)).ToString();
+                <SCarouselItem>@label</SCarouselItem>
+            }
+        </text>;
+
+        var cut = RenderC<SCarousel>(p => p
+            .Add(x => x.Current, 2)
+            .Add(x => x.ChildContent, Slides(3)));
+        cut.FindAll(".s-carousel-slide").Should().HaveCount(3);
+
+        cut.Render(p => p.Add(x => x.ChildContent, Slides(2)));
+
+        cut.FindAll(".s-carousel-slide").Should().HaveCount(2);
+        cut.FindAll(".s-carousel-slide.s-active").Should().ContainSingle().Which.TextContent.Should().Contain("B");
+    }
+
+    [Fact]
+    public void Select_options_carry_the_index_used_for_scrolling()
+    {
+        // ScrollItemIntoView looks up [data-sidx]; the select used a different attribute
+        var cut = RenderC<SSelect<string>>(p => p.Add(x => x.Items, new[] { "a", "b" }));
+        cut.Find(".s-select-trigger").Click();
+
+        cut.FindAll("[data-sidx]").Select(e => e.GetAttribute("data-sidx")).Should().Equal("0", "1");
+    }
+}

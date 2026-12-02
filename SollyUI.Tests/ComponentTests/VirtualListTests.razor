@@ -56,14 +56,14 @@
     public void Divided_by_default_has_border()
     {
         var cut = RenderList();
-        cut.FindAll(".s-vlist-row")[0].GetAttribute("style").Should().NotContain("border-bottom:none");
+        cut.Find(".s-vlist").ClassList.Should().NotContain("s-vlist-plain");
     }
 
     [Fact]
     public void Undivided_removes_border()
     {
         var cut = RenderList(divided: false);
-        cut.FindAll(".s-vlist-row")[0].GetAttribute("style").Should().Contain("border-bottom:none");
+        cut.Find(".s-vlist").ClassList.Should().Contain("s-vlist-plain");
     }
 
     [Fact]

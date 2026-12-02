@@ -12,6 +12,9 @@
         });
     }
 
+    private static string? FirstPaneStyle(IRenderedComponent<SSplitter> cut) =>
+        cut.Find(".s-split-first").GetAttribute("style");
+
     [Fact]
     public void Renders_both_panes()
     {
@@ -21,10 +24,10 @@
     }
 
     [Fact]
-    public void Renders_handle()
+    public void Renders_handle_with_separator_role()
     {
         var cut = RenderSplit();
-        cut.FindAll(".s-split-handle").Should().HaveCount(1);
+        cut.Find(".s-split-handle").GetAttribute("role").Should().Be("separator");
     }
 
     [Fact]
@@ -42,73 +45,91 @@
     }
 
     [Fact]
-    public void Initial_size_sets_first_pane_width()
+    public void Size_sets_first_pane_width()
     {
-        var cut = RenderSplit(p => p.Add(x => x.InitialSize, 300));
-        cut.Find(".s-split-first").GetAttribute("style").Should().Contain("width:300px");
+        var cut = RenderSplit(p => p.Add(x => x.Size, 300));
+        FirstPaneStyle(cut).Should().Contain("width:300px");
     }
 
     [Fact]
-    public void Vertical_initial_size_sets_height()
+    public void Vertical_size_sets_height()
     {
         var cut = RenderSplit(p => p
             .Add(x => x.Orientation, SSplitOrientation.Vertical)
-            .Add(x => x.InitialSize, 150));
-        cut.Find(".s-split-first").GetAttribute("style").Should().Contain("height:150px");
+            .Add(x => x.Size, 150));
+        FirstPaneStyle(cut).Should().Contain("height:150px");
     }
 
     [Fact]
-    public async Task OnDrag_updates_size()
-    {
-        var cut = RenderSplit(p => p.Add(x => x.InitialSize, 200));
-        await cut.InvokeAsync(() => cut.Instance.OnDragAsync(350));
-        cut.Find(".s-split-first").GetAttribute("style").Should().Contain("width:350px");
-    }
-
-    [Fact]
-    public async Task OnDrag_clamps_to_min()
+    public void Size_is_clamped_to_bounds()
     {
         var cut = RenderSplit(p => p
-            .Add(x => x.InitialSize, 200)
+            .Add(x => x.Size, 50)
             .Add(x => x.MinSize, 120));
-        await cut.InvokeAsync(() => cut.Instance.OnDragAsync(50)); // below min
-        cut.Find(".s-split-first").GetAttribute("style").Should().Contain("width:120px");
+        FirstPaneStyle(cut).Should().Contain("width:120px");
     }
 
     [Fact]
-    public async Task OnDrag_clamps_to_max()
+    public async Task OnResized_updates_size()
+    {
+        var cut = RenderSplit(p => p.Add(x => x.Size, 200));
+        await cut.InvokeAsync(() => cut.Instance.OnResizedAsync(350));
+        FirstPaneStyle(cut).Should().Contain("width:350px");
+    }
+
+    [Fact]
+    public async Task OnResized_clamps_to_max()
     {
         var cut = RenderSplit(p => p
-            .Add(x => x.InitialSize, 200)
+            .Add(x => x.Size, 200)
             .Add(x => x.MaxSize, 400));
-        await cut.InvokeAsync(() => cut.Instance.OnDragAsync(900)); // above max
-        cut.Find(".s-split-first").GetAttribute("style").Should().Contain("width:400px");
+        await cut.InvokeAsync(() => cut.Instance.OnResizedAsync(900));
+        FirstPaneStyle(cut).Should().Contain("width:400px");
     }
 
     [Fact]
-    public async Task OnDrag_raises_size_changed()
+    public async Task OnResized_raises_size_changed()
     {
         double reported = 0;
         var cut = RenderSplit(p => p
-            .Add(x => x.InitialSize, 200)
+            .Add(x => x.Size, 200)
             .Add(x => x.SizeChanged, EventCallback.Factory.Create<double>(this, s => reported = s)));
 
-        await cut.InvokeAsync(() => cut.Instance.OnDragAsync(280));
+        await cut.InvokeAsync(() => cut.Instance.OnResizedAsync(280));
         reported.Should().Be(280);
+    }
+
+    [Fact]
+    public void Arrow_keys_resize_by_step()
+    {
+        var cut = RenderSplit(p => p
+            .Add(x => x.Size, 200)
+            .Add(x => x.KeyboardStep, 10));
+
+        cut.Find(".s-split-handle").KeyDown("ArrowRight");
+        FirstPaneStyle(cut).Should().Contain("width:210px");
+
+        cut.Find(".s-split-handle").KeyDown("ArrowLeft");
+        cut.Find(".s-split-handle").KeyDown("ArrowLeft");
+        FirstPaneStyle(cut).Should().Contain("width:190px");
+    }
+
+    [Fact]
+    public void Parent_value_is_not_overwritten_on_unrelated_rerender()
+    {
+        var cut = RenderSplit(p => p.Add(x => x.Size, 200));
+        cut.Find(".s-split-handle").KeyDown("End");
+
+        // a re-render with the same Size must keep the user's size
+        cut.Render(p => p.Add(x => x.Size, 200));
+        FirstPaneStyle(cut).Should().Contain("width:640px");
     }
 
     [Fact]
     public void Size_uses_invariant_culture()
     {
-        // 250.5 must render "250.5" not "250,5" regardless of locale
-        var cut = RenderSplit(p => p.Add(x => x.InitialSize, 250.5));
-        cut.Find(".s-split-first").GetAttribute("style").Should().Contain("250.5");
-    }
-
-    [Fact]
-    public void Handle_has_separator_role()
-    {
-        var cut = RenderSplit();
-        cut.Find(".s-split-handle").GetAttribute("role").Should().Be("separator");
+        // 250.5 must render "250.5", not "250,5", whatever the locale
+        var cut = RenderSplit(p => p.Add(x => x.Size, 250.5));
+        FirstPaneStyle(cut).Should().Contain("250.5");
     }
 }

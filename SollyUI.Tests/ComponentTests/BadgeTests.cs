@@ -24,15 +24,15 @@ public class BadgeTests : SollyTestContext
     }
 
     [Theory]
-    [InlineData(SBadgeLevel.Success, "s-badge-success")]
-    [InlineData(SBadgeLevel.Warning, "s-badge-warning")]
-    [InlineData(SBadgeLevel.Error, "s-badge-error")]
-    [InlineData(SBadgeLevel.Info, "s-badge-info")]
-    [InlineData(SBadgeLevel.Neutral, "s-badge-neutral")]
-    public void Applies_level_class(SBadgeLevel level, string expected)
+    [InlineData(SColor.Success, "s-badge-success")]
+    [InlineData(SColor.Warning, "s-badge-warning")]
+    [InlineData(SColor.Error, "s-badge-error")]
+    [InlineData(SColor.Info, "s-badge-info")]
+    [InlineData(SColor.Neutral, "s-badge-neutral")]
+    public void Applies_level_class(SColor level, string expected)
     {
         var cut = RenderC<SBadge>(p => p
-            .Add(x => x.Level, level)
+            .Add(x => x.Color, level)
             .AddChildContent("x"));
         cut.Find(".s-badge").ClassList.Should().Contain(expected);
     }

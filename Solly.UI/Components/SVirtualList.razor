@@ -70,5 +70,5 @@
 
     [Parameter] public string EmptyText { get; set; } = "No data";
 
-    private string RowStyle => $"height:{Css.Num(ItemHeight)}px" + (Divided ? "" : ";border-bottom:none");
+    private string RowStyle => $"height:{Css.Num(ItemHeight)}px";
 }

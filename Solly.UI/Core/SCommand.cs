@@ -1,7 +1,7 @@
 ﻿namespace Solly.UI.Core;
 
 /// <summary>An entry of the command palette.</summary>
-public sealed class SCommand
+public sealed record SCommand
 {
     public string Title { get; init; } = "";
     public string? Group { get; init; }

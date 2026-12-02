@@ -103,14 +103,14 @@ public class ProgressTests : SollyTestContext
     }
 
     [Theory]
-    [InlineData(SAlertLevel.Success, "s-progress-success")]
-    [InlineData(SAlertLevel.Warning, "s-progress-warning")]
-    [InlineData(SAlertLevel.Error, "s-progress-error")]
-    public void Level_applies_class(SAlertLevel level, string expected)
+    [InlineData(SColor.Success, "s-progress-success")]
+    [InlineData(SColor.Warning, "s-progress-warning")]
+    [InlineData(SColor.Error, "s-progress-error")]
+    public void Level_applies_class(SColor level, string expected)
     {
         var cut = RenderC<SProgress>(p => p
             .Add(x => x.Value, 50)
-            .Add(x => x.Level, level));
+            .Add(x => x.Color, level));
         cut.Find(".s-progress").ClassList.Should().Contain(expected);
     }
 

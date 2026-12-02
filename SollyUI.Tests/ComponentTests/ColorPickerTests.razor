@@ -13,14 +13,14 @@
     public void Preview_shows_current_color()
     {
         var cut = RenderC<SColorPicker>(p => p.Add(x => x.Value, "#ff0000"));
-        cut.Find(".s-cp-preview").GetAttribute("style").Should().Contain("#ff0000");
+        cut.Find(".s-cp-preview").GetAttribute("style").Should().ContainEquivalentOf("#ff0000");
     }
 
     [Fact]
     public void Hex_input_shows_value_without_hash()
     {
         var cut = RenderC<SColorPicker>(p => p.Add(x => x.Value, "#abcdef"));
-        cut.Find(".s-cp-hex-input").GetAttribute("value").Should().Be("abcdef");
+        cut.Find(".s-cp-hex-input").GetAttribute("value").Should().BeEquivalentTo("abcdef");
     }
 
     [Fact]

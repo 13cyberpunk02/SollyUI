@@ -163,7 +163,7 @@
     }
 
     [Fact]
-    public void Actions_align_end_by_default()
+    public void Actions_justify_end_by_default()
     {
         var model = new Model();
         var cut = Render(@<SForm Model="model">
@@ -176,14 +176,14 @@
     }
 
     [Theory]
-    [InlineData("start", "s-fa-start")]
-    [InlineData("center", "s-fa-center")]
-    [InlineData("between", "s-fa-between")]
-    public void Actions_align_applies_class(string align, string expected)
+    [InlineData(SJustify.Start, "s-fa-start")]
+    [InlineData(SJustify.Center, "s-fa-center")]
+    [InlineData(SJustify.Between, "s-fa-between")]
+    public void Actions_justify_applies_class(SJustify justify, string expected)
     {
         var model = new Model();
         var cut = Render(@<SForm Model="model">
-                             <SFormActions Align="@align">
+                             <SFormActions Justify="@justify">
                                  <button>Save</button>
                              </SFormActions>
                          </SForm>);

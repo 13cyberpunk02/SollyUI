@@ -23,14 +23,14 @@ public class AlertTests : SollyTestContext
     }
 
     [Theory]
-    [InlineData(SAlertLevel.Success, "s-alert-success")]
-    [InlineData(SAlertLevel.Warning, "s-alert-warning")]
-    [InlineData(SAlertLevel.Error, "s-alert-error")]
-    [InlineData(SAlertLevel.Info, "s-alert-info")]
-    public void Applies_level_class(SAlertLevel level, string expected)
+    [InlineData(SColor.Success, "s-alert-success")]
+    [InlineData(SColor.Warning, "s-alert-warning")]
+    [InlineData(SColor.Error, "s-alert-error")]
+    [InlineData(SColor.Info, "s-alert-info")]
+    public void Applies_level_class(SColor level, string expected)
     {
         var cut = RenderC<SAlert>(p => p
-            .Add(x => x.Level, level)
+            .Add(x => x.Color, level)
             .AddChildContent("x"));
         cut.Find(".s-alert").ClassList.Should().Contain(expected);
     }
@@ -111,7 +111,7 @@ public class AlertTests : SollyTestContext
     public void Error_uses_alert_role()
     {
         var cut = RenderC<SAlert>(p => p
-            .Add(x => x.Level, SAlertLevel.Error)
+            .Add(x => x.Color, SColor.Error)
             .AddChildContent("x"));
         cut.Find(".s-alert").GetAttribute("role").Should().Be("alert");
     }
@@ -120,7 +120,7 @@ public class AlertTests : SollyTestContext
     public void Non_error_uses_status_role()
     {
         var cut = RenderC<SAlert>(p => p
-            .Add(x => x.Level, SAlertLevel.Info)
+            .Add(x => x.Color, SColor.Info)
             .AddChildContent("x"));
         cut.Find(".s-alert").GetAttribute("role").Should().Be("status");
     }

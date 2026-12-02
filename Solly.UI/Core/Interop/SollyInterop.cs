@@ -13,7 +13,7 @@ namespace Solly.UI.Core.Interop;
 /// prerendering never throw into components. Genuine JS errors are logged as warnings and the call
 /// returns its default (no-op / null handle).
 /// </remarks>
-public sealed class SollyInterop : IAsyncDisposable
+public sealed class SollyInterop : IAsyncDisposable, IDisposable
 {
     /// <summary>Path of the ES module, relative to the app base.</summary>
     public const string ModulePath = "./_content/SollyUI/solly.js";
@@ -179,6 +179,12 @@ public sealed class SollyInterop : IAsyncDisposable
         {
         }
     }
+
+    /// <summary>
+    /// For containers disposed synchronously (e.g. test hosts). The JS module can't be released
+    /// without awaiting; the browser frees it with the page.
+    /// </summary>
+    public void Dispose() => _module = null;
 
     private sealed record PositionOptions(string Placement, string Align, int Gap, bool Fit);
 }

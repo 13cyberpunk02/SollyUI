@@ -25,7 +25,7 @@
         };
     }
 
-    private IRenderedComponent<STree<Node>> RenderTree(
+    private IRenderedComponent<STree<Node>> RenderTreeOf(
         List<Node> items, bool checks = false, bool expanded = true,
         Action<ComponentParameterCollectionBuilder<STree<Node>>>? extra = null)
     {
@@ -44,7 +44,7 @@
     [Fact]
     public void Renders_root_nodes()
     {
-        var cut = RenderTree(Sample(), expanded: false);
+        var cut = RenderTreeOf(Sample(), expanded: false);
         cut.Markup.Should().Contain("Root A");
         cut.Markup.Should().Contain("Root B");
     }
@@ -52,14 +52,14 @@
     [Fact]
     public void Collapsed_hides_children()
     {
-        var cut = RenderTree(Sample(), expanded: false);
+        var cut = RenderTreeOf(Sample(), expanded: false);
         cut.Markup.Should().NotContain("Child A1");
     }
 
     [Fact]
     public void Expanded_shows_children()
     {
-        var cut = RenderTree(Sample(), expanded: true);
+        var cut = RenderTreeOf(Sample(), expanded: true);
         cut.Markup.Should().Contain("Child A1");
         cut.Markup.Should().Contain("Leaf A2a");
     }
@@ -67,7 +67,7 @@
     [Fact]
     public void Clicking_toggle_expands_node()
     {
-        var cut = RenderTree(Sample(), expanded: false);
+        var cut = RenderTreeOf(Sample(), expanded: false);
         // first node has children -> its toggle is clickable
         cut.FindAll(".s-tree-toggle")[0].Click();
         cut.Markup.Should().Contain("Child A1");
@@ -76,7 +76,7 @@
     [Fact]
     public void Leaf_has_empty_toggle()
     {
-        var cut = RenderTree(Sample(), expanded: true);
+        var cut = RenderTreeOf(Sample(), expanded: true);
         cut.FindAll(".s-tree-toggle-empty").Should().NotBeEmpty();
     }
 
@@ -84,7 +84,7 @@
     public void Clicking_node_selects_it()
     {
         Node? selected = null;
-        var cut = RenderTree(Sample(), expanded: true, extra: p =>
+        var cut = RenderTreeOf(Sample(), expanded: true, extra: p =>
             p.Add(x => x.SelectedChanged, EventCallback.Factory.Create<Node>(this, n => selected = n)));
 
         cut.FindAll(".s-tree-row")[0].Click();
@@ -95,14 +95,14 @@
     [Fact]
     public void No_checkboxes_by_default()
     {
-        var cut = RenderTree(Sample(), checks: false);
+        var cut = RenderTreeOf(Sample(), checks: false);
         cut.FindAll(".s-tree-check").Should().BeEmpty();
     }
 
     [Fact]
     public void Checkboxes_render_when_enabled()
     {
-        var cut = RenderTree(Sample(), checks: true);
+        var cut = RenderTreeOf(Sample(), checks: true);
         cut.FindAll(".s-tree-check").Should().NotBeEmpty();
     }
 
@@ -110,7 +110,7 @@
     public void Checking_leaf_marks_it()
     {
         List<Node> chk = new();
-        var cut = RenderTree(Sample(), checks: true, extra: p =>
+        var cut = RenderTreeOf(Sample(), checks: true, extra: p =>
             p.Add(x => x.CheckedItemsChanged,
                 EventCallback.Factory.Create<IEnumerable<Node>>(this, c => chk = c.ToList())));
 
@@ -126,7 +126,7 @@
     public void Checking_parent_checks_all_leaves()
     {
         List<Node> chk = [];
-        var cut = RenderTree(Sample(), checks: true, extra: p =>
+        var cut = RenderTreeOf(Sample(), checks: true, extra: p =>
             p.Add(x => x.CheckedItemsChanged,
                 EventCallback.Factory.Create<IEnumerable<Node>>(this, c => chk = c.ToList())));
 
@@ -140,7 +140,7 @@
     [Fact]
     public void Parent_indeterminate_when_some_children_checked()
     {
-        var cut = RenderTree(Sample(), checks: true);
+        var cut = RenderTreeOf(Sample(), checks: true);
 
         // check one leaf under "Child A2" (Leaf A2a)
         var rows = cut.FindAll(".s-tree-row");
@@ -155,7 +155,7 @@
     [Fact]
     public void Parent_checked_when_all_children_checked()
     {
-        var cut = RenderTree(Sample(), checks: true);
+        var cut = RenderTreeOf(Sample(), checks: true);
         var rows = cut.FindAll(".s-tree-row");
 
         var a2aIndex = rows.ToList().FindIndex(r => r.TextContent.Contains("Leaf A2a"));
@@ -171,7 +171,7 @@
     [Fact]
     public void Has_tree_role()
     {
-        var cut = RenderTree(Sample());
+        var cut = RenderTreeOf(Sample());
         cut.Find(".s-tree").GetAttribute("role").Should().Be("tree");
     }
 }

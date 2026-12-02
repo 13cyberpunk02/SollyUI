@@ -11,30 +11,30 @@ public class ThemeServiceTests : SollyTestContext
     [Fact]
     public void Defaults_to_dark()
     {
-        Svc.Theme.Should().Be("dark");
+        Svc.Theme.Should().Be(STheme.Dark);
         Svc.IsDark.Should().BeTrue();
     }
 
     [Fact]
-    public async Task SetAsync_changes_theme_and_raises_event()
+    public async Task SetThemeAsync_changes_theme_and_raises_event()
     {
         var raised = 0;
         Svc.Changed += () => raised++;
 
-        await Svc.SetAsync("light");
+        await Svc.SetThemeAsync(STheme.Light);
 
-        Svc.Theme.Should().Be("light");
+        Svc.Theme.Should().Be(STheme.Light);
         Svc.IsDark.Should().BeFalse();
         raised.Should().Be(1);
     }
 
     [Fact]
-    public async Task SetAsync_to_same_theme_is_a_noop()
+    public async Task SetThemeAsync_to_same_theme_is_a_noop()
     {
         var raised = 0;
         Svc.Changed += () => raised++;
 
-        await Svc.SetAsync("dark");
+        await Svc.SetThemeAsync(STheme.Dark);
 
         raised.Should().Be(0);
     }
@@ -43,19 +43,29 @@ public class ThemeServiceTests : SollyTestContext
     public async Task ToggleAsync_flips_between_dark_and_light()
     {
         await Svc.ToggleAsync();
-        Svc.Theme.Should().Be("light");
+        Svc.Theme.Should().Be(STheme.Light);
 
         await Svc.ToggleAsync();
-        Svc.Theme.Should().Be("dark");
+        Svc.Theme.Should().Be(STheme.Dark);
     }
 
     [Fact]
-    public async Task Custom_theme_name_is_accepted()
+    public async Task Auto_theme_resolves_to_a_concrete_effective_theme()
     {
-        await Svc.SetAsync("ocean");
+        await Svc.SetThemeAsync(STheme.Auto);
 
-        Svc.Theme.Should().Be("ocean");
-        Svc.IsDark.Should().BeFalse();
+        Svc.Theme.Should().Be(STheme.Auto);
+        Svc.EffectiveTheme.Should().NotBe(STheme.Auto);
+    }
+
+    [Fact]
+    public async Task SetPaletteAsync_clamps_out_of_range_values()
+    {
+        await Svc.SetPaletteAsync(400, 150, -5);
+
+        Svc.Palette.S.Should().BeInRange(0, 100);
+        Svc.Palette.L.Should().BeInRange(0, 100);
+        Svc.Palette.H.Should().BeInRange(0, 360);
     }
     
     [Fact]
