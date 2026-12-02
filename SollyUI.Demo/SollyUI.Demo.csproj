@@ -1,98 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-    <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
-        <Nullable>enable</Nullable>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
-    </PropertyGroup>
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
 
-    <ItemGroup>
-      <ProjectReference Include="..\Solly.UI\Solly.UI.csproj" />
-      <ProjectReference Include="..\SollyUI.Demo.Shared\SollyUI.Demo.Shared.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.rtl.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.rtl.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.rtl.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-grid.rtl.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.rtl.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.rtl.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.rtl.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-reboot.rtl.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.rtl.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.rtl.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.rtl.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap-utilities.rtl.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.rtl.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.rtl.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.rtl.min.css" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\css\bootstrap.rtl.min.css.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.bundle.js" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.bundle.js.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.bundle.min.js" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.bundle.min.js.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.esm.js" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.esm.js.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.esm.min.js" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.esm.min.js.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.js" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.js.map" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.min.js" />
-      <_ContentIncludedByDefault Remove="wwwroot\lib\bootstrap\dist\js\bootstrap.min.js.map" />
-      <_ContentIncludedByDefault Remove="Components\Layout\DemoLink.razor" />
-      <_ContentIncludedByDefault Remove="Components\Layout\MainLayout.razor" />
-      <_ContentIncludedByDefault Remove="Components\Layout\ReconnectModal.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\AccordionPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\BadgePage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\BreadcrumbsPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\ButtonPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\CardPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\CheckboxPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\DatePickerPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\DrawerPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\FeedbackPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\FormLayoutPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\FormPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\Home.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\IconPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\InputNumberPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\InputPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\MenuPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\ModalPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\PopConfirmPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\PopoverPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\PrimitivesPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\RadioPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\SelectPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\ShellPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\SliderPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\SwitchPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\TablePage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\TabsPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\TextAreaPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\ThemingPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\ToastPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Pages\TooltipPage.razor" />
-      <_ContentIncludedByDefault Remove="Components\Shared\DemoBlock.razor" />
-      <_ContentIncludedByDefault Remove="Components\Shared\DemoPage.razor" />
-    </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SollyUI.Demo.Shared\SollyUI.Demo.Shared.csproj" />
+  </ItemGroup>
 
 </Project>

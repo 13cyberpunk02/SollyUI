@@ -1,5 +1,19 @@
+# build output
 bin/
 obj/
 /packages/
+/artifacts/
+/publish/
+
+# IDE
+.idea/
+.vs/
+*.user
+*.DotSettings.user
 riderModule.iml
 /_ReSharper.Caches/
+
+# test output
+TestResults/
+test-results.txt
+coverage*/
