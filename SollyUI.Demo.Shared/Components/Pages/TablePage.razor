@@ -55,8 +55,8 @@
                     @(context.Active ? "Active" : "On leave")
                 </SBadge>
             </SColumn>
-            <SColumn TItem="Employee" Title="" Align="SAlign.End">
-                <SButton Variant="SVariant.Ghost" Icon="@SIcons.Type"
+            <SColumn TItem="Employee" Title="Действия" Align="SAlign.End">
+                <SButton Variant="SVariant.Ghost" Icon="@SIcons.Type" aria-label="@($"Редактировать {context.Name}")"
                          OnClick="@(() => Toasts.Info($"Редактируем {context.Name}"))" />
             </SColumn>
         </STable>

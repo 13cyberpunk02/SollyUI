@@ -3,7 +3,7 @@
 <DemoPage Title="Breadcrumbs" Subtitle="Навигационная цепочка. Иконки, разделители, сворачивание длинных путей.">
 
     <DemoBlock Title="Basic" Code="@_basicCode">
-        <SBreadcrumbs>
+        <SBreadcrumbs AriaLabel="Breadcrumb: basic">
             <SBreadcrumb Href="/" Label="Home" />
             <SBreadcrumb Href="/components" Label="Components" />
             <SBreadcrumb Label="Breadcrumbs" />
@@ -11,7 +11,7 @@
     </DemoBlock>
 
     <DemoBlock Title="With icons" Code="@_iconCode">
-        <SBreadcrumbs>
+        <SBreadcrumbs AriaLabel="Breadcrumb: icons">
             <SBreadcrumb Href="/" Icon="@SIcons.Home" Label="Home" />
             <SBreadcrumb Href="/settings" Icon="@SIcons.Sliders" Label="Settings" />
             <SBreadcrumb Icon="@SIcons.Palette" Label="Appearance" />
@@ -22,17 +22,17 @@
                Description="chevron по умолчанию, slash, или любая строка."
                Code="@_sepCode">
         <div class="demo-col" style="max-width:none;gap:14px;">
-            <SBreadcrumbs Separator="chevron">
+            <SBreadcrumbs AriaLabel="Breadcrumb: chevron" Separator="chevron">
                 <SBreadcrumb Href="/" Label="Home" />
                 <SBreadcrumb Href="/a" Label="Level" />
                 <SBreadcrumb Label="Current" />
             </SBreadcrumbs>
-            <SBreadcrumbs Separator="slash">
+            <SBreadcrumbs AriaLabel="Breadcrumb: slash" Separator="slash">
                 <SBreadcrumb Href="/" Label="Home" />
                 <SBreadcrumb Href="/a" Label="Level" />
                 <SBreadcrumb Label="Current" />
             </SBreadcrumbs>
-            <SBreadcrumbs Separator="•">
+            <SBreadcrumbs AriaLabel="Breadcrumb: dot" Separator="•">
                 <SBreadcrumb Href="/" Label="Home" />
                 <SBreadcrumb Href="/a" Label="Level" />
                 <SBreadcrumb Label="Current" />
@@ -43,7 +43,7 @@
     <DemoBlock Title="Collapsed"
                Description="MaxVisible сворачивает середину в «…» для длинных путей."
                Code="@_collapseCode">
-        <SBreadcrumbs MaxVisible="2">
+        <SBreadcrumbs AriaLabel="Breadcrumb: collapsed" MaxVisible="2">
             <SBreadcrumb Href="/" Icon="@SIcons.Home" Label="Home" />
             <SBreadcrumb Href="/a" Label="Projects" />
             <SBreadcrumb Href="/b" Label="Solly" />

@@ -3,7 +3,7 @@
 <DemoPage Title="Carousel" Subtitle="Слайдер с стрелками, точками, автопрокруткой, свайпом и клавиатурой.">
 
     <DemoBlock Title="Basic" Code="@_basicCode">
-        <SCarousel Style="height:260px;">
+        <SCarousel AriaLabel="Basic carousel" Style="height:260px;">
             <SCarouselItem>
                 <div class="demo-slide" style="background:linear-gradient(135deg,#0b3d3a,#22e6c8);">Slide 1</div>
             </SCarouselItem>
@@ -19,7 +19,7 @@
     <DemoBlock Title="Autoplay (3s)"
                Description="Автопрокрутка с паузой при наведении. Стрелки, свайп и клавиши тоже работают."
                Code="@_autoCode">
-        <SCarousel Style="height:220px;" AutoplayMs="3000">
+        <SCarousel AriaLabel="Autoplay carousel" Style="height:220px;" AutoplayMs="3000">
             <SCarouselItem>
                 <div class="demo-slide" style="background:linear-gradient(135deg,#0b3d3a,#22e6c8);">Auto 1</div>
             </SCarouselItem>
@@ -35,7 +35,7 @@
     <DemoBlock Title="Content slides"
                Description="Внутри слайдов — любой контент, не только картинки."
                Code="@_contentCode">
-        <SCarousel Style="height:200px;" Loop="false">
+        <SCarousel AriaLabel="Content carousel" Style="height:200px;" Loop="false">
             <SCarouselItem>
                 <div class="demo-slide-card">
                     <SIcon Name="@SIcons.Star" Size="32" />

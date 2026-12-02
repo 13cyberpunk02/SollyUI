@@ -13,8 +13,11 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-a { color: var(--s-accent); text-decoration: none; }
-a:hover { color: var(--s-accent-soft); }
+/* FocusOnNavigate moves focus to the page title for screen readers; no ring for that */
+h1:focus { outline: none; }
+
+a { color: var(--s-accent-ink); text-decoration: none; }
+a:hover { color: var(--s-accent-ink-soft); }
 
 ::selection { background: var(--s-accent-35); color: var(--s-text-hi); }
 
@@ -48,7 +51,7 @@ a:hover { color: var(--s-accent-soft); }
     background: var(--s-accent-08);
     font: 600 9.5px var(--s-font-mono);
     letter-spacing: .1em;
-    color: var(--s-accent);
+    color: var(--s-accent-ink);
 }
 
 .demo-main {
@@ -96,7 +99,7 @@ a:hover { color: var(--s-accent-soft); }
     font: 600 11px var(--s-font-mono);
     letter-spacing: .2em;
     text-transform: uppercase;
-    color: var(--s-accent-90);
+    color: var(--s-accent-ink-90);
 }
 
 /* ============================================================
@@ -105,12 +108,12 @@ a:hover { color: var(--s-accent-soft); }
 
 .demo-block { margin-bottom: 40px; }
 
-.demo-block-head h3 {
+.demo-block-head h2 {
     margin: 0 0 4px;
     font: 600 11px var(--s-font-mono);
     letter-spacing: .2em;
     text-transform: uppercase;
-    color: var(--s-accent-90);
+    color: var(--s-accent-ink-90);
 }
 
 .demo-block-desc {
@@ -141,13 +144,13 @@ a:hover { color: var(--s-accent-soft); }
     border: 1px solid var(--s-border);
     background: var(--s-surface);
     font: 400 12px var(--s-font-mono);
-    color: var(--s-accent);
+    color: var(--s-accent-ink);
 }
 
 .demo-underline {
     border-bottom: 1px dashed var(--s-accent-45);
     cursor: help;
-    color: var(--s-accent-soft);
+    color: var(--s-accent-ink-soft);
 }
 
 /* ============================================================
@@ -173,7 +176,7 @@ a:hover { color: var(--s-accent-soft); }
 .demo-code-toggle:hover {
     background: var(--s-accent-08);
     border-color: var(--s-accent-25);
-    color: var(--s-accent-soft);
+    color: var(--s-accent-ink-soft);
 }
 
 .demo-code {
@@ -216,7 +219,7 @@ a:hover { color: var(--s-accent-soft); }
 .demo-icon-cell:hover {
     background: var(--s-accent-08);
     border-color: var(--s-accent-25);
-    color: var(--s-accent);
+    color: var(--s-accent-ink);
 }
 .demo-icon-cell code { font: 400 10.5px var(--s-font-mono); color: var(--s-text-mute); }
 
@@ -278,9 +281,9 @@ a:hover { color: var(--s-accent-soft); }
 .demo-menu button:hover {
     background: var(--s-accent-08);
     border-color: var(--s-accent-25);
-    color: var(--s-accent-soft);
+    color: var(--s-accent-ink-soft);
 }
-.demo-menu button svg { color: var(--s-accent); }
+.demo-menu button svg { color: var(--s-accent-ink); }
 
 .demo-scroll {
     max-height: 18rem;
@@ -327,7 +330,7 @@ a:hover { color: var(--s-accent-soft); }
     font: 600 10.5px var(--s-font-mono);
     letter-spacing: .2em;
     text-transform: uppercase;
-    color: var(--s-accent-90);
+    color: var(--s-accent-ink-90);
 }
 .demo-state pre {
     margin: 0;
@@ -365,7 +368,7 @@ a:hover { color: var(--s-accent-soft); }
     border: 1px solid var(--s-accent-45);
     background: var(--s-accent-12);
     font: 600 13px var(--s-font-mono);
-    color: var(--s-accent);
+    color: var(--s-accent-ink);
 }
 
 .demo-row-hot td:first-child { box-shadow: inset 2px 0 0 var(--s-warning); }
@@ -488,7 +491,7 @@ a:hover { color: var(--s-accent-soft); }
     gap: 10px;
     height: 100%;
     text-align: center;
-    color: var(--s-accent);
+    color: var(--s-accent-ink);
 }
 .demo-slide-card h3 { margin: 0; color: var(--s-text-hi); font-size: 20px; }
 /* unhandled-error banner (both hosts); Blazor shows it on failure */

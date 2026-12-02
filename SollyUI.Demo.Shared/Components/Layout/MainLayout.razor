@@ -78,7 +78,7 @@
         <HeaderContent>
             <SHeader>
                 <StartContent>
-                    <SBadge Color="SColor.Neutral" Mono>v0.3.0</SBadge>
+                    <SBadge Color="SColor.Neutral" Mono>v@(LibraryVersion)</SBadge>
                 </StartContent>
                 <ChildContent>
                     <SThemeToggle/>
@@ -103,6 +103,11 @@
 }
 
 @code {
+    // read from the package, so the badge can't go stale
+    private static readonly string LibraryVersion =
+        (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(SButton).Assembly)
+            ?.InformationalVersion ?? "").Split('+')[0];
+
     private SShell? _shell;
 
     public SToastPosition ToastPosition { get; private set; } = SToastPosition.BottomRight;
