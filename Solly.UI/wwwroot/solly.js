@@ -66,7 +66,10 @@ export function position(el, anchorEl, options) {
     if (fit) el.style.maxHeight = '';
 
     const a = anchorEl.getBoundingClientRect();
-    let p = el.getBoundingClientRect();
+    // layout size, not getBoundingClientRect(): the panel is usually mid enter-animation
+    // (scale < 1), and a transformed size would place it too close to the anchor
+    const size = () => ({ width: el.offsetWidth, height: el.offsetHeight });
+    let p = size();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const m = VIEWPORT_MARGIN;
@@ -87,7 +90,7 @@ export function position(el, anchorEl, options) {
 
     if (fit && (side === 'top' || side === 'bottom') && p.height > space[side]) {
         el.style.maxHeight = `${Math.max(0, Math.floor(space[side]))}px`;
-        p = el.getBoundingClientRect();
+        p = size();
     }
 
     const cross = (start, size, len) =>
@@ -322,6 +325,25 @@ export function autoGrow(el) {
     resize();
     el.addEventListener('input', resize);
     return { dispose: () => el.removeEventListener('input', resize) };
+}
+
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+/**
+ * Stops keys that a widget handles itself (arrows, Space, Home/End…) from also scrolling the page.
+ * A page scroll would close an open dropdown, so a combobox could never be used from the keyboard.
+ * Blazor's @onkeydown:preventDefault can't do this: it applies to every key, Tab included.
+ */
+export function preventScrollKeys(el) {
+    if (!el) return noopHandle;
+    const onKey = (e) => {
+        if (!SCROLL_KEYS.has(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+        // Space on a nested button or field keeps its native meaning (click, typing)
+        if (e.key === ' ' && e.target !== el && e.target.closest?.('button,a,input,textarea,select,[contenteditable]')) return;
+        e.preventDefault();
+    };
+    el.addEventListener('keydown', onKey);
+    return { dispose: () => el.removeEventListener('keydown', onKey) };
 }
 
 /** combo: e.g. "mod+k" — mod is Ctrl on Windows/Linux and Cmd on macOS. */

@@ -1,4 +1,19 @@
-# Changelog
+﻿# Changelog
+
+## Unreleased
+
+### Fixed
+
+- `SSelect` and `SDatePicker` can be used from the keyboard again: arrows and Space on the trigger (and in the calendar) also scrolled the page, and the scroll closed the list right after it opened.
+- `SSelect` and `SCommandPalette` prepare their list before opening, so a key pressed while the popup appears is no longer reset.
+- Popovers, dropdowns and autocomplete suggestions no longer flash at the wrong place for one round trip before they are positioned, and close on an outside click from the moment they are visible.
+- Popups are placed by their layout size, not the size mid enter-animation, which put them a few pixels off.
+
+### Added
+
+- `SollyInterop.PreventScrollKeysAsync(element)` for custom widgets that handle arrow keys.
+- Browser tests (Playwright, `SollyUI.E2E`) for positioning, focus trap, scroll lock, hotkeys, drag, swipe and theme persistence. They run in CI.
+- The SIL Open Font License for the bundled Space Grotesk and JetBrains Mono fonts (`fonts/OFL.txt`).
 
 ## 0.4.0
 

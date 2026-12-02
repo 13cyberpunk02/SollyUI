@@ -148,11 +148,17 @@
     [JSInvokable]
     public Task OnHotkeyAsync() => IsOpen ? CloseAsync() : OpenAsync();
 
-    protected override async Task OnOpenedAsync()
+    protected override void OnOpening()
     {
+        // ready before the first render, so a key pressed right after the hotkey isn't lost
         _query = "";
         _active = 0;
-        await SearchAsync();
+        if (SearchProvider is null) _results = Order(FilterStatic(""));
+    }
+
+    protected override async Task OnOpenedAsync()
+    {
+        if (SearchProvider is not null) await SearchAsync();
         await Interop.FocusAsync(_input);
     }
 

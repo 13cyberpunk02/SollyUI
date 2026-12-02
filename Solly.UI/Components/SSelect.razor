@@ -1,13 +1,15 @@
 ﻿@typeparam TValue
 @inherits SFieldBase<TValue>
 @inject SollyInterop Interop
+@implements IAsyncDisposable
 
 <div class="@RootClass("s-field")" style="@Style">
     @RenderLabel()
 
-    <SPopover @ref="_popover" OpenChanged="OnOpenChangedAsync" Role="presentation">
+    <SPopover @ref="_popover" OpenChanged="OnOpenChanged" Role="presentation">
         <Anchor>
-            <div class="@Css.Classes("s-select-trigger", "s-glass", ValidationClass, Disabled ? "s-disabled" : null)"
+            <div @ref="_trigger"
+                 class="@Css.Classes("s-select-trigger", "s-glass", ValidationClass, Disabled ? "s-disabled" : null)"
                  role="combobox"
                  aria-expanded="@(IsOpen ? "true" : "false")"
                  aria-haspopup="listbox"
@@ -172,6 +174,8 @@
 
     private SPopover? _popover;
     private ElementReference _list;
+    private ElementReference _trigger;
+    private JsHandle? _scrollKeys;
     private ElementReference _search;
 
     private List<TValue> _all = [];
@@ -215,32 +219,47 @@
 
     private void SetActive(int index) => _active = index;
 
-    private Task ToggleAsync() => Disabled || _popover is null ? Task.CompletedTask : _popover.ToggleAsync();
+    private Task ToggleAsync() => IsOpen ? _popover!.CloseAsync() : OpenListAsync();
 
-    private async Task OnOpenChangedAsync(bool open)
+    /// <summary>
+    /// Prepares the list before the popover renders, so keys pressed while it opens
+    /// act on the right state instead of being reset afterwards.
+    /// </summary>
+    private async Task OpenListAsync()
     {
-        if (open)
-        {
-            _query = "";
-            _focusSearch = Searchable;
+        if (Disabled || _popover is null || _popover.IsOpen) return;
 
-            if (ItemsProvider is not null) await LoadAsync(debounce: false);
-            else ApplyFilter();
-
-            _active = _filtered.FindIndex(IsSelected);
-            if (_active < 0 && _filtered.Count > 0) _active = 0;
-        }
-        else
+        _query = "";
+        _focusSearch = Searchable;
+        if (ItemsProvider is null)
         {
-            _active = -1;
-            CancelLoad();
+            ApplyFilter();
+            ActivateSelected();
         }
 
-        StateHasChanged();
+        await _popover.OpenAsync();
+
+        if (ItemsProvider is not null) await LoadAsync(debounce: false);
+    }
+
+    private void ActivateSelected()
+    {
+        _active = _filtered.FindIndex(IsSelected);
+        if (_active < 0 && _filtered.Count > 0) _active = 0;
+    }
+
+    private void OnOpenChanged(bool open)
+    {
+        if (open) return;
+        _active = -1;
+        CancelLoad();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // arrows and Space on the trigger must not scroll the page: a scroll closes the list
+        if (firstRender) _scrollKeys = await Interop.PreventScrollKeysAsync(_trigger);
+
         if (!_focusSearch || !IsOpen) return;
         _focusSearch = false;
         await Interop.FocusAsync(_search);
@@ -266,7 +285,7 @@
 
             _all = [.. result];
             _filtered = [.. _all];   // the provider already filtered
-            _active = _filtered.Count > 0 ? 0 : -1;
+            ActivateSelected();
             _loading = false;
             StateHasChanged();
         }
@@ -329,7 +348,7 @@
 
         if (!_popover.IsOpen)
         {
-            if (e.Key is "ArrowDown" or "Enter" or " ") await _popover.OpenAsync();
+            if (e.Key is "ArrowDown" or "Enter" or " ") await OpenListAsync();
             return;
         }
 
@@ -369,5 +388,12 @@
     {
         if (disposing) CancelLoad();
         base.Dispose(disposing);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _scrollKeys.ReleaseAsync();
+        _scrollKeys = null;
+        Dispose();
     }
 }

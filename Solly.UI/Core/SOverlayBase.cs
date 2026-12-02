@@ -86,12 +86,19 @@ public abstract class SOverlayBase : SComponentBase, IAsyncDisposable
     /// <summary>Runs after the overlay became visible.</summary>
     protected virtual Task OnOpenedAsync() => Task.CompletedTask;
 
+    /// <summary>
+    /// Runs synchronously before the overlay is first rendered. Reset state here, not in
+    /// <see cref="OnOpenedAsync"/>: input that arrives while opening must not be overwritten.
+    /// </summary>
+    protected virtual void OnOpening() { }
+
     /// <summary>Runs after the overlay was removed from the DOM.</summary>
     protected virtual Task OnClosedAsync() => Task.CompletedTask;
 
     private async Task ShowCoreAsync(bool notify)
     {
         if (IsRendered) return;
+        OnOpening();
 
         IsRendered = true;
         _setupPending = true;

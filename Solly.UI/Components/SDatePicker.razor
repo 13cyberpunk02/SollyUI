@@ -1,12 +1,14 @@
 ﻿@inherits SFieldBase<DateTime?>
 @inject SollyInterop Interop
+@implements IAsyncDisposable
 
 <div class="@RootClass("s-field")" style="@Style">
     @RenderLabel()
 
     <SPopover @ref="_popover" OpenChanged="OnOpenChanged">
         <Anchor>
-            <div class="@Css.Classes("s-dp-trigger", "s-glass", ValidationClass, Disabled ? "s-disabled" : null)"
+            <div @ref="_trigger"
+                 class="@Css.Classes("s-dp-trigger", "s-glass", ValidationClass, Disabled ? "s-disabled" : null)"
                  tabindex="@(Disabled ? -1 : 0)"
                  role="combobox"
                  aria-haspopup="dialog"
@@ -95,6 +97,9 @@
 
     private SPopover? _popover;
     private ElementReference _calendar;
+    private ElementReference _trigger;
+    private JsHandle? _triggerKeys;
+    private JsHandle? _calendarKeys;
     private DateTime _view = FirstOfMonth(DateTime.Today);
     private DateTime _focus = DateTime.Today;
     private bool _focusCalendar;
@@ -133,9 +138,15 @@
         return d.Date;
     }
 
-    private void OnOpenChanged(bool open)
+    private async Task OnOpenChanged(bool open)
     {
-        if (!open) return;
+        if (!open)
+        {
+            await _calendarKeys.ReleaseAsync();   // the calendar element goes away with the panel
+            _calendarKeys = null;
+            return;
+        }
+
         _focus = ClampToRange(Value ?? DateTime.Today);
         _view = FirstOfMonth(_focus);
         _focusCalendar = true;
@@ -143,9 +154,21 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // arrows/Space/Home/End are handled here; letting them scroll the page would close the popup
+        if (firstRender) _triggerKeys = await Interop.PreventScrollKeysAsync(_trigger);
+
         if (!_focusCalendar) return;
         _focusCalendar = false;
+        _calendarKeys = await Interop.PreventScrollKeysAsync(_calendar);
         await Interop.FocusAsync(_calendar);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _triggerKeys.ReleaseAsync();
+        await _calendarKeys.ReleaseAsync();
+        _triggerKeys = _calendarKeys = null;
+        Dispose();
     }
 
     private Task ToggleAsync() => Disabled || _popover is null ? Task.CompletedTask : _popover.ToggleAsync();

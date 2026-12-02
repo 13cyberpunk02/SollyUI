@@ -100,8 +100,10 @@
 
         _self ??= DotNetObjectReference.Create(this);
         _portal = await Interop.PortalAsync(_panel);
-        await Interop.PositionAsync(_panel, _anchor, Placement, Align, Offset, FitHeight);
+        // dismiss before position: the panel becomes visible when positioned, and a click
+        // outside must close it from that moment on
         _dismiss = await Interop.RegisterDismissAsync(_root, _panel, _self);
+        await Interop.PositionAsync(_panel, _anchor, Placement, Align, Offset, FitHeight);
     }
 
     private async ValueTask TeardownAsync()

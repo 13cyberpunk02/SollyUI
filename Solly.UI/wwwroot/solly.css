@@ -959,6 +959,11 @@
     background: linear-gradient(165deg, rgba(255,255,255,.97), rgba(240,250,250,.98));
 }
 
+/* unpositioned (one round trip after render): never flash at the static position */
+/* clip, not visibility:hidden: content (calendar, search box) must stay focusable meanwhile */
+.s-pop-panel:not([data-place]),
+.s-ac-pop:not([data-place]) { clip-path: inset(50%); }
+
 .s-pop-panel { scrollbar-width: thin; scrollbar-color: var(--s-accent-35) transparent; }
 .s-pop-panel::-webkit-scrollbar { width: 8px; }
 .s-pop-panel::-webkit-scrollbar-track { background: transparent; }

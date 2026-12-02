@@ -78,6 +78,13 @@ public sealed class SollyInterop : IAsyncDisposable, IDisposable
 
     public ValueTask<JsHandle?> AutoGrowAsync(ElementReference textarea) => InvokeHandleAsync("autoGrow", textarea);
 
+    /// <summary>
+    /// Keeps arrows, Space, Home/End and PageUp/PageDown on <paramref name="element"/> from scrolling the page.
+    /// Use on widgets that handle those keys themselves (comboboxes, grids).
+    /// </summary>
+    public ValueTask<JsHandle?> PreventScrollKeysAsync(ElementReference element) =>
+        InvokeHandleAsync("preventScrollKeys", element);
+
     /// <summary>Calls <c>OnHotkeyAsync</c> when the combo (e.g. "mod+k") is pressed.</summary>
     public ValueTask<JsHandle?> RegisterHotkeyAsync<T>(DotNetObjectReference<T> target, string combo)
         where T : class =>
