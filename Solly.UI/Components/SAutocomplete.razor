@@ -1,66 +1,71 @@
-﻿@inherits SComponentBase
-@typeparam TItem
+﻿@typeparam TItem
+@inherits SFieldBase<string>
 @implements IAsyncDisposable
 @inject SollyInterop Interop
 
-<div class="@Cls("s-ac")" style="@Style" @attributes="Attributes">
-    @if (!string.IsNullOrEmpty(Label))
-    {
-        <label class="s-field-label">@Label</label>
-    }
+<div class="@RootClass("s-ac")" style="@Style">
+    @RenderLabel(Uid)
 
-    <div class="s-ac-wrap @(_open ? "s-open" : null)" @ref="_wrap">
+    <div @ref="_wrap" class="@Css.Classes("s-ac-wrap", ValidationClass, _open ? "s-open" : null, Disabled ? "s-disabled" : null)">
         @if (!string.IsNullOrEmpty(Icon))
         {
             <span class="s-ac-icon"><SIcon Name="@Icon" Size="17" /></span>
         }
 
         <input @ref="_input"
+               id="@Uid"
                class="s-ac-input"
-               value="@_text"
+               role="combobox"
+               aria-autocomplete="list"
+               aria-expanded="@(_open ? "true" : "false")"
+               aria-controls="@($"{Uid}-list")"
+               aria-activedescendant="@(_open && _active >= 0 ? $"{Uid}-o{_active}" : null)"
+               value="@Value"
                placeholder="@Placeholder"
                disabled="@Disabled"
                autocomplete="off"
                spellcheck="false"
                @oninput="OnInputAsync"
                @onfocus="OnFocusAsync"
-               @onkeydown="OnKeyDownAsync" />
+               @onkeydown="OnKeyDownAsync"
+               @attributes="Attributes" />
 
-        @if (Clearable && !string.IsNullOrEmpty(_text))
+        @if (Clearable && !string.IsNullOrEmpty(Value) && !Disabled)
         {
-            <button type="button" class="s-ac-clear" @onclick="ClearAsync" tabindex="-1">
+            <button type="button" class="s-ac-clear" tabindex="-1" aria-label="@ClearLabel" @onclick="ClearAsync">
                 <SIcon Name="@SIcons.X" Size="14" />
             </button>
         }
 
         @if (_loading)
         {
-            <span class="s-ac-spin"><SIcon Name="@SIcons.Spinner" Size="16" /></span>
+            <span class="s-ac-spin"><SIcon Name="@SIcons.Spinner" Size="16" Class="s-spin" /></span>
         }
     </div>
+
+    @RenderFooter()
 </div>
 
-@if (_open && _render)
+@if (_open)
 {
-    <div class="s-ac-pop" @ref="_pop" role="listbox">
-        @if (_loading && _results.Count == 0)
+    <div @ref="_popup" id="@($"{Uid}-list")" class="s-ac-pop" role="listbox">
+        @if (_results.Count == 0)
         {
-            <div class="s-ac-msg">Поиск…</div>
-        }
-        else if (_results.Count == 0)
-        {
-            <div class="s-ac-msg">@NoResultsText</div>
+            <div class="s-ac-msg">@(_loading ? LoadingText : NoResultsText)</div>
         }
         else
         {
             @for (var i = 0; i < _results.Count; i++)
             {
-                var idx = i;
+                var index = i;
                 var item = _results[i];
-                <div class="s-ac-option @(idx == _active ? "s-active" : null)"
+                <div id="@($"{Uid}-o{index}")"
+                     class="@Css.Classes("s-ac-option", index == _active ? "s-active" : null)"
                      role="option"
-                     @onclick="@(() => SelectAsync(item))"
-                     @onmouseenter="@(() => _active = idx)">
+                     aria-selected="@(index == _active ? "true" : "false")"
+                     data-sidx="@index"
+                     @onclick="() => SelectAsync(item)"
+                     @onmouseenter="() => _active = index">
                     @if (OptionTemplate is not null)
                     {
                         @OptionTemplate(item)
@@ -76,80 +81,60 @@
 }
 
 @code {
-    // value: the free-text string
-    [Parameter] public string? Value { get; set; }
-    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
-
-    // selection: the chosen item (may differ from free text)
+    /// <summary>The chosen suggestion. <c>Value</c> holds the free text.</summary>
     [Parameter] public TItem? SelectedItem { get; set; }
-    [Parameter] public EventCallback<TItem> SelectedItemChanged { get; set; }
+    [Parameter] public EventCallback<TItem?> SelectedItemChanged { get; set; }
 
-    /// <summary>Static suggestions source.</summary>
+    /// <summary>Static suggestions.</summary>
     [Parameter] public IEnumerable<TItem>? Items { get; set; }
 
-    /// <summary>Async suggestions provider; overrides Items when set.</summary>
-    [Parameter] public Func<string, Task<IEnumerable<TItem>>>? SearchProvider { get; set; }
+    /// <summary>Async suggestions; overrides <see cref="Items"/>.</summary>
+    [Parameter] public Func<string, CancellationToken, Task<IEnumerable<TItem>>>? SearchProvider { get; set; }
 
     [Parameter, EditorRequired] public Func<TItem, string> TextSelector { get; set; } = default!;
     [Parameter] public RenderFragment<TItem>? OptionTemplate { get; set; }
 
-    [Parameter] public string? Label { get; set; }
     [Parameter] public string? Placeholder { get; set; }
     [Parameter] public string? Icon { get; set; }
     [Parameter] public bool Clearable { get; set; } = true;
-    [Parameter] public bool Disabled { get; set; }
 
-    /// <summary>Minimum chars before searching.</summary>
+    /// <summary>Minimum characters before suggestions appear.</summary>
     [Parameter] public int MinChars { get; set; }
 
-    /// <summary>Debounce delay for async search, ms.</summary>
+    /// <summary>Debounce for <see cref="SearchProvider"/>, ms.</summary>
     [Parameter] public int DebounceMs { get; set; } = 250;
 
-    [Parameter] public string NoResultsText { get; set; } = "Ничего не найдено";
     [Parameter] public int MaxResults { get; set; } = 50;
 
-    private string? _text;
-    private bool _open;
-    private bool _render;
-    private bool _loading;
-    private bool _needAnchor;
-    private int _active = -1;
-    private IJSObjectReference? _portal;
-
-    private List<TItem> _results = [];
+    [Parameter] public string NoResultsText { get; set; } = "No results";
+    [Parameter] public string LoadingText { get; set; } = "Searching…";
+    [Parameter] public string ClearLabel { get; set; } = "Clear";
 
     private ElementReference _wrap;
     private ElementReference _input;
-    private ElementReference _pop;
+    private ElementReference _popup;
+
+    private List<TItem> _results = [];
+    private bool _open;
+    private bool _loading;
+    private bool _needsSetup;
+    private int _active = -1;
 
     private DotNetObjectReference<SAutocomplete<TItem>>? _self;
-    private IJSObjectReference? _dismiss;
-    private CancellationTokenSource? _debounceCts;
-    private string _lastValue = "";
-
-    protected override void OnParametersSet()
-    {
-        if (Value != _lastValue)
-        {
-            _lastValue = Value ?? "";
-            _text = Value;
-        }
-    }
+    private JsHandle? _portal;
+    private JsHandle? _dismiss;
+    private CancellationTokenSource? _search;
 
     private async Task OnInputAsync(ChangeEventArgs e)
     {
-        _text = e.Value?.ToString();
-        _lastValue = _text ?? "";
-        await ValueChanged.InvokeAsync(_text);
-
+        await SetValueAsync(e.Value?.ToString());
         _active = -1;
-        await SearchAsync(_text ?? "");
+        await SearchAsync(Value ?? "");
     }
 
     private async Task OnFocusAsync()
     {
-        if (_results.Count > 0 || (_text?.Length ?? 0) >= MinChars)
-            await SearchAsync(_text ?? "");
+        if ((Value?.Length ?? 0) >= MinChars) await SearchAsync(Value ?? "");
     }
 
     private async Task SearchAsync(string query)
@@ -160,54 +145,53 @@
             return;
         }
 
-        if (SearchProvider is not null)
-        {
-            _debounceCts?.Cancel();
-            _debounceCts = new CancellationTokenSource();
-            var token = _debounceCts.Token;
-
-            try
-            {
-                await Task.Delay(DebounceMs, token);
-                _loading = true;
-                await OpenAsync();
-                StateHasChanged();
-
-                var res = await SearchProvider(query);
-                if (token.IsCancellationRequested) return;
-                _results = res.Take(MaxResults).ToList();
-            }
-            catch (TaskCanceledException) { return; }
-            catch { _results = new(); }
-            _loading = false;
-        }
-        else
+        if (SearchProvider is null)
         {
             _results = FilterStatic(query);
+            await OpenAsync();
+            return;
         }
 
-        if (_results.Count > 0 || _loading) await OpenAsync();
-        else await OpenAsync(); // keep open to show "no results"
-        StateHasChanged();
+        CancelSearch();
+        _search = new CancellationTokenSource();
+        var token = _search.Token;
+
+        try
+        {
+            if (DebounceMs > 0) await Task.Delay(DebounceMs, token);
+
+            _loading = true;
+            await OpenAsync();
+
+            var found = await SearchProvider(query, token);
+            token.ThrowIfCancellationRequested();
+            _results = [.. found.Take(MaxResults)];
+            _loading = false;
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private List<TItem> FilterStatic(string query)
     {
-        var all = Items?.ToList() ?? new();
-        if (string.IsNullOrWhiteSpace(query)) return all.Take(MaxResults).ToList();
+        var all = Items ?? [];
+        if (string.IsNullOrWhiteSpace(query)) return [.. all.Take(MaxResults)];
 
-        return all
-            .Where(i => TextSelector(i).Contains(query, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(i => TextSelector(i).StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-            .Take(MaxResults)
-            .ToList();
+        return
+        [
+            .. all.Where(i => TextSelector(i).Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                  .OrderBy(i => TextSelector(i).StartsWith(query, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1)
+                  .Take(MaxResults)
+        ];
     }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
-        if (!_open && e.Key == "ArrowDown")
+        if (!_open)
         {
-            await SearchAsync(_text ?? "");
+            if (e.Key == "ArrowDown") await SearchAsync(Value ?? "");
             return;
         }
 
@@ -215,15 +199,17 @@
         {
             case "ArrowDown":
                 _active = Math.Min(_results.Count - 1, _active + 1);
+                await Interop.ScrollItemIntoViewAsync(_popup, _active);
                 break;
             case "ArrowUp":
                 _active = Math.Max(0, _active - 1);
+                await Interop.ScrollItemIntoViewAsync(_popup, _active);
                 break;
-            case "Enter":
-                if (_active >= 0 && _active < _results.Count)
-                    await SelectAsync(_results[_active]);
+            case "Enter" when _active >= 0 && _active < _results.Count:
+                await SelectAsync(_results[_active]);
                 break;
             case "Escape":
+            case "Tab":
                 await CloseAsync();
                 break;
         }
@@ -231,78 +217,76 @@
 
     private async Task SelectAsync(TItem item)
     {
-        _text = TextSelector(item);
-        _lastValue = _text;
-        await ValueChanged.InvokeAsync(_text);
+        await SetValueAsync(TextSelector(item));
+        SelectedItem = item;
         await SelectedItemChanged.InvokeAsync(item);
         await CloseAsync();
     }
 
     private async Task ClearAsync()
     {
-        _text = "";
-        _lastValue = "";
-        await ValueChanged.InvokeAsync("");
+        await SetValueAsync("");
         await CloseAsync();
-        try { await Interop.FocusAsync(_input); }
-        catch
-        {
-            // ignored
-        }
+        await Interop.FocusAsync(_input);
     }
 
-    private async Task OpenAsync()
+    private Task OpenAsync()
     {
-        if (_open) return;
-        _open = true;
-        _render = true;
-        _needAnchor = true; 
-        StateHasChanged();
-    }
-    
-    protected override async Task OnAfterRenderAsync(bool first)
-    {
-        if (_needAnchor)
+        if (!_open)
         {
-            _needAnchor = false;
-            try
-            {
-                _self ??= DotNetObjectReference.Create(this);
-                _portal = await Interop.PortalRemoveAsync(_pop);
-                await Interop.AnchorAsync(_pop, _wrap);
-                _dismiss = await Interop.RegisterDismissAsync(_wrap, _pop, _self);
-            }
-            catch
-            {
-                // ignored
-            }
+            _open = true;
+            _needsSetup = true;
         }
+        StateHasChanged();
+        return Task.CompletedTask;
     }
 
     private async Task CloseAsync()
     {
+        CancelSearch();
         if (!_open) return;
+
+        await TeardownAsync();
         _open = false;
+        _active = -1;
         StateHasChanged();
-
-        try { if (_dismiss is not null) { await _dismiss.InvokeVoidAsync("dispose"); await _dismiss.DisposeAsync(); } } catch { }
-        _dismiss = null;
-
-        await Task.Delay(140);
-        _render = false;
-        StateHasChanged();
-        await Task.Yield();
-
-        try { if (_portal is not null) { await _portal.InvokeVoidAsync("dispose"); await _portal.DisposeAsync(); } } catch { }
-        _portal = null;
     }
 
     [JSInvokable]
-    public async Task OnDismissAsync() => await CloseAsync();
+    public Task OnDismissAsync() => CloseAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_needsSetup || !_open) return;
+        _needsSetup = false;
+
+        _self ??= DotNetObjectReference.Create(this);
+        _portal = await Interop.PortalAsync(_popup);
+        await Interop.PositionAsync(_popup, _wrap, fitHeight: true);
+        _dismiss = await Interop.RegisterDismissAsync(_wrap, _popup, _self);
+    }
+
+    private async ValueTask TeardownAsync()
+    {
+        await _dismiss.ReleaseAsync();
+        _dismiss = null;
+        await _portal.ReleaseAsync();
+        _portal = null;
+    }
+
+    private void CancelSearch()
+    {
+        _search?.Cancel();
+        _search?.Dispose();
+        _search = null;
+        _loading = false;
+    }
 
     public async ValueTask DisposeAsync()
     {
-        try { if (_dismiss is not null) { await _dismiss.InvokeVoidAsync("dispose"); await _dismiss.DisposeAsync(); } } catch { }
+        CancelSearch();
+        await TeardownAsync();
         _self?.Dispose();
+        Dispose();
     }
 }

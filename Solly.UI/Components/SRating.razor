@@ -1,12 +1,14 @@
-﻿@inherits SComponentBase
+﻿@inherits SFieldBase<TValue>
 @typeparam TValue
 
-<div class="@Cls("s-rating", ReadOnly ? "s-rating-ro" : null, SizeClass)"
-     role="@(ReadOnly ? null : "slider")"
-     aria-valuenow="@ToDouble(Value).ToString(CultureInfo.InvariantCulture)"
+@RenderLabel()
+<div class="@RootClass("s-rating", IsReadOnly ? "s-rating-ro" : null, SizeClass)"
+     role="@(IsReadOnly ? null : "slider")"
+     aria-valuenow="@NumericConverter.ToDouble(Value).ToString(CultureInfo.InvariantCulture)"
      aria-valuemin="0"
      aria-valuemax="@Max"
-     tabindex="@(ReadOnly ? -1 : 0)"
+     tabindex="@(IsReadOnly ? -1 : 0)"
+     aria-readonly="@(IsReadOnly ? "true" : null)"
      @onkeydown="OnKeyDownAsync"
      style="@Style" @attributes="Attributes">
 
@@ -46,10 +48,9 @@
         <span class="s-rating-value">@DisplayValue</span>
     }
 </div>
+@RenderFooter()
 
 @code {
-    [Parameter] public TValue Value { get; set; } = default!;
-    [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
 
     [Parameter] public int Max { get; set; } = 5;
     [Parameter] public bool AllowHalf { get; set; }
@@ -66,9 +67,11 @@
     /// <summary>Optional custom color; falls back to accent.</summary>
     [Parameter] public string? Color { get; set; }
 
+    private bool IsReadOnly => ReadOnly || Disabled;
+
     private double? _hover;
 
-    private double CurrentValue => _hover ?? ToDouble(Value);
+    private double CurrentValue => _hover ?? NumericConverter.ToDouble(Value);
 
     private string SizeClass => Size switch
     {
@@ -110,7 +113,7 @@
     {
         get
         {
-            var v = ToDouble(Value);
+            var v = NumericConverter.ToDouble(Value);
             var inv = CultureInfo.InvariantCulture;
             return v.ToString("0.#", inv);
         }
@@ -118,38 +121,38 @@
 
     private void OnHover(int index)
     {
-        if (ReadOnly || AllowHalf) return;
+        if (IsReadOnly || AllowHalf) return;
         _hover = index;
     }
 
     private void OnHoverHalf(int index, bool leftHalf)
     {
-        if (ReadOnly) return;
+        if (IsReadOnly) return;
         _hover = leftHalf ? index - 0.5 : index;
     }
 
     private void OnLeave()
     {
-        if (ReadOnly) return;
+        if (IsReadOnly) return;
         _hover = null;
     }
 
     private async Task OnClickAsync(int index, bool half)
     {
-        if (ReadOnly) return;
+        if (IsReadOnly) return;
         double newVal = half ? index - 0.5 : index;
 
         // click same value again clears it (toggle off)
-        if (Math.Abs(ToDouble(Value) - newVal) < 0.001) newVal = 0;
+        if (Math.Abs(NumericConverter.ToDouble(Value) - newVal) < 0.001) newVal = 0;
 
         _hover = null;
-        await ValueChanged.InvokeAsync(FromDouble(newVal));
+        await SetValueAsync(NumericConverter.FromDouble<TValue>(newVal));
     }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
-        if (ReadOnly) return;
-        var v = ToDouble(Value);
+        if (IsReadOnly) return;
+        var v = NumericConverter.ToDouble(Value);
         var step = AllowHalf ? 0.5 : 1;
 
         double? next = e.Key switch
@@ -162,31 +165,7 @@
         };
 
         if (next is not null)
-            await ValueChanged.InvokeAsync(FromDouble(next.Value));
+            await SetValueAsync(NumericConverter.FromDouble<TValue>(next.Value));
     }
 
-    // --- generic numeric conversion (int / double / decimal) ---
-    private static double ToDouble(TValue v) => v switch
-    {
-        int i => i,
-        double d => d,
-        decimal m => (double)m,
-        float f => f,
-        _ => 0
-    };
-
-    private TValue FromDouble(double d)
-    {
-        var t = typeof(TValue);
-        var underlying = Nullable.GetUnderlyingType(t) ?? t;
-        object o = underlying switch
-        {
-            var x when x == typeof(int) => (int)Math.Round(d),
-            var x when x == typeof(double) => d,
-            var x when x == typeof(decimal) => (decimal)d,
-            var x when x == typeof(float) => (float)d,
-            _ => d
-        };
-        return (TValue)o;
-    }
 }

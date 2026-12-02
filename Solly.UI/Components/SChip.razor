@@ -1,35 +1,37 @@
 @inherits SComponentBase
 
-@if (Clickable || OnClick.HasDelegate)
+@if (Interactive)
 {
     <button type="button"
-            class="@RootClass"
+            class="@ChipClass"
             style="@Style"
             disabled="@Disabled"
             @onclick="OnClickAsync"
             @attributes="Attributes">
-        @ChipInner
+        @Inner
     </button>
 }
 else
 {
-    <span class="@RootClass" style="@Style" @attributes="Attributes">
-        @ChipInner
+    <span class="@ChipClass" style="@Style" @attributes="Attributes">
+        @Inner
     </span>
 }
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    [Parameter] public SChipLevel Level { get; set; } = SChipLevel.Accent;
+    [Parameter] public SColor Color { get; set; } = SColor.Accent;
     [Parameter] public string? Icon { get; set; }
 
-    /// <summary>Small avatar/dot on the left. Overrides Icon if both set.</summary>
+    /// <summary>Small image on the left. Takes precedence over <see cref="Icon"/>.</summary>
     [Parameter] public string? AvatarSrc { get; set; }
 
     [Parameter] public bool Removable { get; set; }
     [Parameter] public EventCallback OnRemove { get; set; }
+    [Parameter] public string RemoveLabel { get; set; } = "Remove";
 
+    /// <summary>Render as a button even without an <see cref="OnClick"/> handler.</summary>
     [Parameter] public bool Clickable { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
 
@@ -43,53 +45,48 @@ else
 
     private bool Interactive => Clickable || OnClick.HasDelegate;
 
-    private string RootClass => Cls(
+    private string ChipClass => RootClass(
         "s-chip",
-        Level.ToCssClass(),
+        $"s-chip-{Color.Key()}",
         Small ? "s-chip-sm" : null,
         Outline ? "s-chip-outline" : null,
         Interactive ? "s-chip-clickable" : null,
         Disabled ? "s-disabled" : null);
 
-    private RenderFragment ChipInner => __builder =>
-    {
-        <text>
-            @if (!string.IsNullOrEmpty(AvatarSrc))
-            {
-                <img class="s-chip-avatar" src="@AvatarSrc" alt="" />
-            }
-            else if (!string.IsNullOrEmpty(Icon))
-            {
-                <span class="s-chip-icon"><SIcon Name="@Icon" Size="@(Small ? 12 : 14)" /></span>
-            }
+    private RenderFragment Inner => @<text>
+        @if (!string.IsNullOrEmpty(AvatarSrc))
+        {
+            <img class="s-chip-avatar" src="@AvatarSrc" alt="" />
+        }
+        else if (!string.IsNullOrEmpty(Icon))
+        {
+            <span class="s-chip-icon"><SIcon Name="@Icon" Size="@(Small ? 12 : 14)" /></span>
+        }
 
-            <span class="s-chip-text">@ChildContent</span>
+        <span class="s-chip-text">@ChildContent</span>
 
-            @if (Removable)
-            {
-                <span class="s-chip-x"
-                      role="button"
-                      tabindex="0"
-                      aria-label="Remove"
-                      @onclick:stopPropagation="true"
-                      @onclick="OnRemoveAsync"
-                      @onkeydown="OnRemoveKeyAsync">
-                    <SIcon Name="@SIcons.X" Size="@(Small ? 11 : 13)" Weight="2.4" />
-                </span>
-            }
-        </text>
-    };
+        @if (Removable)
+        {
+            <span class="s-chip-x"
+                  role="button"
+                  tabindex="0"
+                  aria-label="@RemoveLabel"
+                  @onclick:stopPropagation="true"
+                  @onclick="OnRemoveAsync"
+                  @onkeydown="OnRemoveKeyAsync">
+                <SIcon Name="@SIcons.X" Size="@(Small ? 11 : 13)" Weight="2.4" />
+            </span>
+        }
+    </text>;
 
     private async Task OnClickAsync()
     {
-        if (Disabled) return;
-        if (OnClick.HasDelegate) await OnClick.InvokeAsync();
+        if (!Disabled) await OnClick.InvokeAsync();
     }
 
     private async Task OnRemoveAsync()
     {
-        if (Disabled) return;
-        if (OnRemove.HasDelegate) await OnRemove.InvokeAsync();
+        if (!Disabled) await OnRemove.InvokeAsync();
     }
 
     private async Task OnRemoveKeyAsync(KeyboardEventArgs e)

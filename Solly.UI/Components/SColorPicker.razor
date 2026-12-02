@@ -1,134 +1,119 @@
-﻿@inherits SComponentBase
+﻿@inherits SFieldBase<string>
 @implements IAsyncDisposable
 @inject SollyInterop Interop
 
-<div class="@Cls("s-cp")" style="@Style" @attributes="Attributes">
+@RenderLabel()
+<div class="@RootClass("s-cp", Disabled ? "s-disabled" : null)" style="@Style" @attributes="Attributes">
 
-    <!-- saturation / value field -->
-    <div class="s-cp-field"
-         @ref="_field"
-         style="@($"background-color:hsl({_h},100%,50%);")">
+    @* saturation / value field *@
+    <div class="s-cp-field" @ref="_field" style="@($"background-color:hsl({Css.Num(_h)},100%,50%)")">
         <div class="s-cp-field-sat"></div>
         <div class="s-cp-field-val"></div>
-        <div class="s-cp-thumb"
-             style="@ThumbStyle"></div>
+        <div class="s-cp-thumb" style="@ThumbStyle"></div>
     </div>
 
     <div class="s-cp-controls">
-        <!-- preview swatch -->
-        <div class="s-cp-preview" style="@($"background:{Value};")"></div>
+        <div class="s-cp-preview" style="@($"background:{Color}")"></div>
 
         <div class="s-cp-sliders">
-            <!-- hue slider -->
             <div class="s-cp-hue">
                 <input type="range" min="0" max="360" step="1"
-                       value="@((int)_h)"
-                       @oninput="OnHueInput"
                        class="s-cp-hue-input"
-                       aria-label="Hue" />
+                       value="@((int)_h)"
+                       disabled="@Disabled"
+                       aria-label="@HueLabel"
+                       @oninput="OnHueInputAsync" />
             </div>
 
-            <!-- hex input -->
             <div class="s-cp-hex">
                 <span class="s-cp-hex-hash">#</span>
                 <input class="s-cp-hex-input"
-                       value="@HexNoHash"
-                       @onchange="OnHexChange"
+                       value="@Color.TrimStart('#')"
                        maxlength="6"
                        spellcheck="false"
                        autocomplete="off"
-                       aria-label="Hex color" />
+                       disabled="@Disabled"
+                       aria-label="@HexLabel"
+                       @onchange="OnHexChangeAsync" />
             </div>
         </div>
     </div>
 
-    @if (Swatches is not null && Swatches.Any())
+    @if (Swatches is not null)
     {
         <div class="s-cp-swatches">
-            @foreach (var sw in Swatches)
+            @foreach (var swatch in Swatches)
             {
-                var c = sw;
                 <button type="button"
-                        class="s-cp-swatch @(string.Equals(c, Value, StringComparison.OrdinalIgnoreCase) ? "s-active" : null)"
-                        style="@($"background:{c};")"
-                        title="@c"
-                        @onclick="@(() => SetHexAsync(c))"></button>
+                        class="@Css.Classes("s-cp-swatch", string.Equals(swatch, Color, StringComparison.OrdinalIgnoreCase) ? "s-active" : null)"
+                        style="@($"background:{swatch}")"
+                        title="@swatch"
+                        disabled="@Disabled"
+                        @onclick="() => SetHexAsync(swatch)"></button>
             }
         </div>
     }
 </div>
+@RenderFooter()
 
 @code {
-    [Parameter] public string Value { get; set; } = "#22e6c8";
-    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    public const string DefaultColor = "#22E6C8";
 
-    /// <summary>Optional preset swatches.</summary>
+    /// <summary>Optional preset swatches (hex strings).</summary>
     [Parameter] public IEnumerable<string>? Swatches { get; set; }
-    
-    private string ThumbStyle
-    {
-        get
-        {
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
-            var left = (_s * 100).ToString("0.##", inv);
-            var top = ((1 - _v) * 100).ToString("0.##", inv);
-            return $"left:{left}%;top:{top}%;--s-cp-thumb:{Value};";
-        }
-    }
+
+    [Parameter] public string HueLabel { get; set; } = "Hue";
+    [Parameter] public string HexLabel { get; set; } = "Hex colour";
 
     private ElementReference _field;
     private DotNetObjectReference<SColorPicker>? _self;
-    private IJSObjectReference? _fieldHandle;
+    private JsHandle? _fieldHandle;
 
-    // HSV state
-    private double _h;   // 0..360
-    private double _s;   // 0..1
-    private double _v;   // 0..1
+    // HSV state: hue 0..360, saturation and value 0..1
+    private double _h, _s, _v;
+    private string? _syncedColor;
 
-    private string _lastValue = "";
+    /// <summary>The current colour as "#RRGGBB"; falls back to <see cref="DefaultColor"/>.</summary>
+    private string Color => IsValidHex(Value) ? "#" + Value!.TrimStart('#').ToUpperInvariant() : DefaultColor;
 
-    private string HexNoHash => Value.TrimStart('#');
+    private string ThumbStyle =>
+        $"left:{Css.Num(_s * 100)}%;top:{Css.Num((1 - _v) * 100)}%;--s-cp-thumb:{Color}";
 
     protected override void OnParametersSet()
     {
-        if (Value != _lastValue)
-        {
-            _lastValue = Value;
-            (_h, _s, _v) = HexToHsv(Value);
-        }
+        // only re-derive HSV when the colour really changed: hex -> HSV loses the hue of greys
+        if (Color == _syncedColor) return;
+        _syncedColor = Color;
+        (_h, _s, _v) = HexToHsv(Color);
     }
 
-    protected override async Task OnAfterRenderAsync(bool first)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (first)
-        {
-            _self = DotNetObjectReference.Create(this);
-            _fieldHandle = await Interop.ColorFieldAsync(_field, _self);
-        }
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        _fieldHandle = await Interop.ColorFieldAsync(_field, _self);
     }
 
     [JSInvokable]
     public async Task OnPickAsync(double x, double y)
     {
-        _s = x;
-        _v = 1 - y;
+        if (Disabled) return;
+        _s = Math.Clamp(x, 0, 1);
+        _v = 1 - Math.Clamp(y, 0, 1);
         await EmitAsync();
     }
 
-    private async Task OnHueInput(ChangeEventArgs e)
+    private async Task OnHueInputAsync(ChangeEventArgs e)
     {
-        if (double.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var h))
-        {
-            _h = h;
-            await EmitAsync();
-        }
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var h)) return;
+        _h = Math.Clamp(h, 0, 360);
+        await EmitAsync();
     }
 
-    private async Task OnHexChange(ChangeEventArgs e)
+    private async Task OnHexChangeAsync(ChangeEventArgs e)
     {
-        var hex = "#" + (e.Value?.ToString() ?? "").TrimStart('#');
-        if (IsValidHex(hex)) await SetHexAsync(hex);
-        else StateHasChanged();
+        var hex = e.Value?.ToString();
+        if (IsValidHex(hex)) await SetHexAsync(hex!);
     }
 
     private async Task SetHexAsync(string hex)
@@ -140,87 +125,72 @@
     private async Task EmitAsync()
     {
         var hex = HsvToHex(_h, _s, _v);
-        _lastValue = hex;
-        Value = hex;
-        await ValueChanged.InvokeAsync(hex);
+        _syncedColor = hex;
+        await SetValueAsync(hex);
         StateHasChanged();
     }
 
-    private static bool IsValidHex(string hex)
+    // ---------------------------------------------------------------- colour math
+
+    internal static bool IsValidHex(string? hex)
     {
-        hex = hex.TrimStart('#');
-        return hex.Length == 6 && hex.All(Uri.IsHexDigit);
+        if (hex is null) return false;
+        var s = hex.TrimStart('#');
+        return s.Length == 6 && s.All(Uri.IsHexDigit);
     }
 
-    private static (double h, double s, double v) HexToHsv(string hex)
+    internal static (double H, double S, double V) HexToHsv(string hex)
     {
-        hex = hex.TrimStart('#');
-        if (hex.Length != 6 || !hex.All(Uri.IsHexDigit)) return (173, 1, 0.9);
+        if (!IsValidHex(hex)) return HexToHsv(DefaultColor);
+        var s = hex.TrimStart('#');
 
-        var r = Convert.ToInt32(hex.Substring(0, 2), 16) / 255.0;
-        var g = Convert.ToInt32(hex.Substring(2, 2), 16) / 255.0;
-        var b = Convert.ToInt32(hex.Substring(4, 2), 16) / 255.0;
+        var r = Convert.ToInt32(s[..2], 16) / 255.0;
+        var g = Convert.ToInt32(s[2..4], 16) / 255.0;
+        var b = Convert.ToInt32(s[4..6], 16) / 255.0;
 
         var max = Math.Max(r, Math.Max(g, b));
         var min = Math.Min(r, Math.Min(g, b));
         var d = max - min;
 
         double h = 0;
-        if (d != 0)
+        if (d > 0)
         {
-            if (max == r) h = ((g - b) / d) % 6;
+            if (max == r) h = (g - b) / d % 6;
             else if (max == g) h = (b - r) / d + 2;
             else h = (r - g) / d + 4;
             h *= 60;
             if (h < 0) h += 360;
         }
-        var s = max == 0 ? 0 : d / max;
-        return (h, s, max);
+
+        return (h, max == 0 ? 0 : d / max, max);
     }
 
-    private static string HsvToHex(double h, double s, double v)
+    internal static string HsvToHex(double h, double s, double v)
     {
+        h %= 360;
         var c = v * s;
-        var x = c * (1 - Math.Abs((h / 60) % 2 - 1));
+        var x = c * (1 - Math.Abs(h / 60 % 2 - 1));
         var m = v - c;
-        double r = 0, g = 0, b = 0;
 
-        switch (h)
+        var (r, g, b) = h switch
         {
-            case < 60:
-                r = c; g = x;
-                break;
-            case < 120:
-                r = x; g = c;
-                break;
-            case < 180:
-                g = c; b = x;
-                break;
-            case < 240:
-                g = x; b = c;
-                break;
-            case < 300:
-                r = x; b = c;
-                break;
-            default:
-                r = c; b = x;
-                break;
-        }
+            < 60  => (c, x, 0d),
+            < 120 => (x, c, 0d),
+            < 180 => (0d, c, x),
+            < 240 => (0d, x, c),
+            < 300 => (x, 0d, c),
+            _     => (c, 0d, x)
+        };
 
-        var R = (int)Math.Round((r + m) * 255);
-        var G = (int)Math.Round((g + m) * 255);
-        var B = (int)Math.Round((b + m) * 255);
-        return $"#{R:X2}{G:X2}{B:X2}";
+        static int Channel(double value) => (int)Math.Round(Math.Clamp(value, 0, 1) * 255);
+        return $"#{Channel(r + m):X2}{Channel(g + m):X2}{Channel(b + m):X2}";
     }
 
     public async ValueTask DisposeAsync()
     {
-        try { if (_fieldHandle is not null) { await _fieldHandle.InvokeVoidAsync("dispose"); await _fieldHandle.DisposeAsync(); } }
-        catch
-        {
-            // ignored
-        }
-
+        await _fieldHandle.ReleaseAsync();
+        _fieldHandle = null;
         _self?.Dispose();
+        Dispose();
     }
 }

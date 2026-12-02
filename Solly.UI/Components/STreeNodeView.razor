@@ -1,4 +1,4 @@
-﻿@inherits SComponentBase
+
 @typeparam TItem
 
 <li class="s-tree-node" role="treeitem"
@@ -30,10 +30,6 @@
                     case SCheckState.Indeterminate:
                         <SIcon Name="@SIcons.Minus" Size="13" Weight="3" />
                         break;
-                    case SCheckState.Unchecked:
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
                 }
             </span>
         }
@@ -78,16 +74,16 @@
     private string? Icon => Tree.IconOf(Item);
     private SCheckState CheckState => Tree.CheckStateOf(Item);
 
-    private string RowClass => Cls(
+    private string RowClass => Css.Classes(
         "s-tree-row",
         Tree.IsSelected(Item) ? "s-tree-selected" : null,
         Expanded ? "s-tree-expanded" : null);
 
-    private string CheckClass => CheckState switch
+    private string? CheckClass => CheckState switch
     {
         SCheckState.Checked => "s-checked",
         SCheckState.Indeterminate => "s-indeterminate",
-        _ => null!
+        _ => null
     };
 
     private async Task OnToggleAsync()

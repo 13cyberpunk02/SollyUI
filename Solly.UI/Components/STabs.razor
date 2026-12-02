@@ -1,76 +1,113 @@
 ﻿@inherits SComponentBase
-@implements IDisposable
 
 <CascadingValue Value="this" IsFixed="true">
     @ChildContent
-    <div class="s-tabs @Class" style="@Style">
-        <div class="s-tabs-bar @(Fill ? "s-fill" : null)" role="tablist" @onkeydown="OnKeyDown">
-            @foreach (var t in _tabs)
-            {
-                var active = t.Id == ActiveId;
-                <button type="button"
-                        class="s-tab @(active ? "s-active" : null) @(t.Disabled ? "s-disabled" : null)"
-                        role="tab"
-                        aria-selected="@active"
-                        tabindex="@(active ? 0 : -1)"
-                        disabled="@t.Disabled"
-                        @onclick="() => ActivateAsync(t.Id)">
-                    @if (!string.IsNullOrEmpty(t.Icon)) { <SIcon Name="@t.Icon" Size="15" /> }
-                    @if (t.HeaderContent is not null) { @t.HeaderContent }
-                    else { <span>@t.Title</span> }
-                    @if (t.Badge is not null) { <span class="s-tab-badge">@t.Badge</span> }
-                </button>
-            }
-        </div>
-
-        <div class="s-tabs-body" role="tabpanel">
-            @foreach (var t in _tabs)
-            {
-                @if (t.Id == ActiveId) { @t.ChildContent }
-                else if (t.KeepAlive) { <div style="display:none;">@t.ChildContent</div> }
-            }
-        </div>
-    </div>
 </CascadingValue>
+
+<div class="@RootClass("s-tabs")" style="@Style" @attributes="Attributes">
+    <div class="@Css.Classes("s-tabs-bar", Fill ? "s-fill" : null)" role="tablist" @onkeydown="OnKeyDownAsync">
+        @foreach (var tab in _tabs)
+        {
+            var active = tab.Id == _activeId;
+            <button type="button"
+                    id="@($"{tab.Id}-tab")"
+                    class="@Css.Classes("s-tab", active ? "s-active" : null, tab.Disabled ? "s-disabled" : null)"
+                    role="tab"
+                    aria-selected="@(active ? "true" : "false")"
+                    aria-controls="@($"{tab.Id}-panel")"
+                    tabindex="@(active ? 0 : -1)"
+                    disabled="@tab.Disabled"
+                    @onclick="() => ActivateAsync(tab.Id)">
+                @if (!string.IsNullOrEmpty(tab.Icon))
+                {
+                    <SIcon Name="@tab.Icon" Size="15" />
+                }
+                @if (tab.HeaderContent is not null)
+                {
+                    @tab.HeaderContent
+                }
+                else
+                {
+                    <span>@tab.Title</span>
+                }
+                @if (tab.Badge is not null)
+                {
+                    <span class="s-tab-badge">@tab.Badge</span>
+                }
+            </button>
+        }
+    </div>
+
+    <div class="s-tabs-body">
+        @foreach (var tab in _tabs)
+        {
+            var active = tab.Id == _activeId;
+            if (active || tab.KeepAlive)
+            {
+                <div id="@($"{tab.Id}-panel")"
+                     role="tabpanel"
+                     aria-labelledby="@($"{tab.Id}-tab")"
+                     hidden="@(!active)">
+                    @tab.ChildContent
+                </div>
+            }
+        }
+    </div>
+</div>
+
 @code {
+    /// <summary><see cref="STab"/> elements.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Id of the active tab. Defaults to the first tab.</summary>
     [Parameter] public string? ActiveId { get; set; }
     [Parameter] public EventCallback<string> ActiveIdChanged { get; set; }
+
+    /// <summary>Stretch tab buttons to fill the bar.</summary>
     [Parameter] public bool Fill { get; set; }
 
-    private readonly List<STab> _tabs = new();
+    private readonly List<STab> _tabs = [];
+    private string? _activeId;
+
+    /// <summary>Id of the tab currently shown.</summary>
+    public string? CurrentId => _activeId;
+
+    protected override void OnParametersSet()
+    {
+        if (ActiveId is not null) _activeId = ActiveId;
+    }
 
     internal void Add(STab tab)
     {
         if (_tabs.Contains(tab)) return;
         _tabs.Add(tab);
-        ActiveId ??= tab.Id;
-        InvokeAsync(StateHasChanged);
+        _activeId ??= tab.Id;
+        StateHasChanged();
     }
 
     internal void Remove(STab tab)
     {
         if (!_tabs.Remove(tab)) return;
-        if (ActiveId == tab.Id) ActiveId = _tabs.FirstOrDefault()?.Id;
-        InvokeAsync(StateHasChanged);
+        if (_activeId == tab.Id) _activeId = _tabs.FirstOrDefault()?.Id;
+        StateHasChanged();
     }
 
-    internal void Refresh() => InvokeAsync(StateHasChanged);
+    internal void Refresh() => StateHasChanged();
 
-    private async Task ActivateAsync(string id)
+    public async Task ActivateAsync(string id)
     {
-        if (ActiveId == id) return;
-        ActiveId = id;
+        if (_activeId == id || _tabs.All(t => t.Id != id)) return;
+        _activeId = id;
         await ActiveIdChanged.InvokeAsync(id);
         StateHasChanged();
     }
 
-    private async Task OnKeyDown(KeyboardEventArgs e)
+    private async Task OnKeyDownAsync(KeyboardEventArgs e)
     {
         var enabled = _tabs.Where(t => !t.Disabled).ToList();
         if (enabled.Count == 0) return;
 
-        var i = enabled.FindIndex(t => t.Id == ActiveId);
+        var i = enabled.FindIndex(t => t.Id == _activeId);
         var next = e.Key switch
         {
             "ArrowRight" => (i + 1) % enabled.Count,
@@ -80,9 +117,6 @@
             _            => -1
         };
 
-        if (next < 0) return;
-        await ActivateAsync(enabled[next].Id);
+        if (next >= 0) await ActivateAsync(enabled[next].Id);
     }
-
-    public void Dispose() => _tabs.Clear();
 }

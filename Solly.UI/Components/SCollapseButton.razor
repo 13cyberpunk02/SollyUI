@@ -1,11 +1,13 @@
 @inherits SComponentBase
 
+@* Collapses/expands the sidebar of the enclosing SShell. Renders nothing outside a shell. *@
 @if (Shell is not null)
 {
     <button type="button"
-            class="@Cls("s-collapse-btn")"
+            class="@RootClass("s-collapse-btn")"
             style="@Style"
-            aria-label="@(Shell.IsCollapsed ? "Expand sidebar" : "Collapse sidebar")"
+            aria-label="@(Shell.IsCollapsed ? ExpandText : CollapseText)"
+            aria-expanded="@(Shell.IsCollapsed ? "false" : "true")"
             @onclick="Shell.ToggleCollapseAsync"
             @attributes="Attributes">
         <span class="s-collapse-icon">

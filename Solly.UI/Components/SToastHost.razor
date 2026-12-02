@@ -1,10 +1,12 @@
-﻿@implements IDisposable
+﻿@inherits SComponentBase
+@implements IDisposable
 @inject SToastService Toasts
 
-<div class="s-toast-host @PositionClass">
-    @foreach (var t in Toasts.Items)
+@* Place once in the layout. Renders the toasts queued in SToastService. *@
+<div class="@RootClass("s-toast-host", PositionClass)" style="@Style" aria-live="polite" @attributes="Attributes">
+    @foreach (var toast in Toasts.Items)
     {
-        <SToastItem Message="t" @key="t.Id" />
+        <SToastItem Message="toast" @key="toast.Id" />
     }
 </div>
 
@@ -22,6 +24,9 @@
     };
 
     protected override void OnInitialized() => Toasts.Changed += OnChanged;
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    // the service may be called from any thread
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
     public void Dispose() => Toasts.Changed -= OnChanged;
 }

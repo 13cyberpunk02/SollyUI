@@ -1,6 +1,7 @@
 @inherits SComponentBase
 
-<SPopover @ref="_pop" Placement="@Placement" OffsetMain="6">
+<SPopover @ref="_popover" Placement="Placement" Align="Align" Offset="6" Role="presentation"
+          Class="@Class" Style="@Style" Attributes="Attributes">
     <Anchor>
         <div class="s-dd-trigger" @onclick="ToggleAsync">
             @ChildContent
@@ -16,15 +17,22 @@
 </SPopover>
 
 @code {
-    [Parameter] public RenderFragment? ChildContent { get; set; }   // trigger
-    [Parameter] public RenderFragment? MenuContent { get; set; }    // items
-    [Parameter] public string Placement { get; set; } = "bottom-start";
+    /// <summary>The trigger.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Menu items: <see cref="SMenuItem"/>, <see cref="SMenuLabel"/>, <see cref="SMenuDivider"/>.</summary>
+    [Parameter] public RenderFragment? MenuContent { get; set; }
+
+    [Parameter] public SPlacement Placement { get; set; } = SPlacement.Bottom;
+    [Parameter] public SAlign Align { get; set; } = SAlign.Start;
     [Parameter] public string MinWidth { get; set; } = "12rem";
 
-    private SPopover? _pop;
+    private SPopover? _popover;
 
-    private async Task ToggleAsync() { if (_pop is not null) await _pop.ToggleAsync(); }
+    public bool IsOpen => _popover?.IsOpen == true;
 
-    /// <summary>Called by items to close the whole menu after an action.</summary>
-    internal async Task CloseAsync() { if (_pop is not null) await _pop.CloseAsync(); }
+    private Task ToggleAsync() => _popover?.ToggleAsync() ?? Task.CompletedTask;
+
+    /// <summary>Closes the menu. Items call this after running their action.</summary>
+    public Task CloseAsync() => _popover?.CloseAsync() ?? Task.CompletedTask;
 }

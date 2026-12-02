@@ -3,52 +3,78 @@ using Solly.UI.Core.Interop;
 
 namespace Solly.UI.Core;
 
+/// <summary>
+/// Current theme and accent palette. Scoped service; changes are applied to the document and
+/// persisted in localStorage. Call <see cref="InitAsync"/> once after the first render
+/// (<c>SThemeToggle</c> does this for you).
+/// </summary>
 public sealed class SollyThemeService(SollyInterop interop, IOptions<SollyOptions> options)
 {
-    private string _theme = options.Value.Theme;
-    private (int H, int S, int L) _hsl = options.Value.Palette == SPalette.Custom ?
-            (options.Value.Hue, options.Value.Saturation, options.Value.Lightness)
-            : options.Value.Palette.ToHsl();
+    private readonly SemaphoreSlim _initLock = new(1, 1);
+    private bool _initialized;
+    private STheme _systemTheme = STheme.Dark;
 
-    public (int H, int S, int L) Palette => _hsl;
+    public STheme Theme { get; private set; } = options.Value.Theme;
 
+    public (int H, int S, int L) Palette { get; private set; } = options.Value.InitialPalette;
 
-    public async Task InitAsync()
-    {
-        var stored = await interop.GetStoredThemeAsync();
-        if (!string.IsNullOrEmpty(stored)) _theme = stored;
-        Changed?.Invoke();
-    }
-    
-    public string Theme => _theme;
-    public bool IsDark => _theme == "dark";
+    /// <summary>The theme actually shown (Auto resolved against the OS preference).</summary>
+    public STheme EffectiveTheme => Theme == STheme.Auto ? _systemTheme : Theme;
+
+    public bool IsDark => EffectiveTheme == STheme.Dark;
 
     public event Action? Changed;
 
-    public async Task SetAsync(string theme)
+    /// <summary>Reads the persisted theme and palette. Safe to call repeatedly; runs once.</summary>
+    public async Task InitAsync()
     {
-        if (_theme == theme) return;
-        _theme = theme;
+        if (_initialized) return;
+        await _initLock.WaitAsync();
+        try
+        {
+            if (_initialized) return;
+
+            _systemTheme = await interop.GetSystemThemeAsync();
+            Theme = await interop.GetStoredThemeAsync() ?? Theme;
+            Palette = await interop.GetStoredPaletteAsync() ?? Palette;
+
+            // apply without persisting, so options-based defaults stay defaults
+            await interop.SetThemeAsync(Theme, persist: false);
+            await interop.SetPaletteAsync(Palette.H, Palette.S, Palette.L, persist: false);
+
+            _initialized = true;
+        }
+        finally
+        {
+            _initLock.Release();
+        }
+
+        Changed?.Invoke();
+    }
+
+    public async Task SetThemeAsync(STheme theme)
+    {
+        if (Theme == theme) return;
+        Theme = theme;
         await interop.SetThemeAsync(theme);
         Changed?.Invoke();
     }
-    
-    public async Task SetPaletteAsync(SPalette p)
+
+    /// <summary>Switches between dark and light (Auto is resolved first).</summary>
+    public Task ToggleAsync() => SetThemeAsync(IsDark ? STheme.Light : STheme.Dark);
+
+    public Task SetPaletteAsync(SPalette palette) =>
+        SetPaletteAsync(palette == SPalette.Custom ? options.Value.InitialPalette : palette.ToHsl());
+
+    public Task SetPaletteAsync(int hue, int saturation = 100, int lightness = 47) =>
+        SetPaletteAsync((hue, saturation, lightness));
+
+    private async Task SetPaletteAsync((int H, int S, int L) hsl)
     {
-        _hsl = p.ToHsl();
-        await interop.SetPaletteAsync(_hsl.H, _hsl.S, _hsl.L);
+        var clamped = (Math.Clamp(hsl.H, 0, 360), Math.Clamp(hsl.S, 0, 100), Math.Clamp(hsl.L, 0, 100));
+        if (Palette == clamped) return;
+        Palette = clamped;
+        await interop.SetPaletteAsync(Palette.H, Palette.S, Palette.L);
         Changed?.Invoke();
     }
-
-    public async Task SetPaletteAsync(int h, int s = 100, int l = 47)
-    {
-        _hsl = (h, s, l);
-        await interop.SetPaletteAsync(h, s, l);
-        Changed?.Invoke();
-    }
-
-    public Task ToggleAsync() => SetAsync(IsDark ? "light" : "dark");
-
-    /// <summary>Applies the initial theme. Call from OnAfterRenderAsync(firstRender).</summary>
-    public ValueTask ApplyAsync() => interop.SetThemeAsync(_theme);
 }

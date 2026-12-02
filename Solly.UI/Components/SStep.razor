@@ -1,5 +1,6 @@
-﻿@inherits SComponentBase
-@implements IDisposable
+﻿@implements IDisposable
+
+@* Renders nothing itself — SStepper draws the indicator and the active step's content. *@
 
 @code {
     [CascadingParameter] private SStepper? Parent { get; set; }
@@ -9,22 +10,23 @@
     [Parameter] public string? Icon { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Return false to block advancing past this step.</summary>
+    /// <summary>Runs before leaving the step forward; set <c>IsValid = false</c> to stay.</summary>
     [Parameter] public EventCallback<StepValidateArgs> OnValidate { get; set; }
 
     protected override void OnInitialized()
     {
         if (Parent is null)
-            throw new InvalidOperationException($"{nameof(SStep)} must be inside {nameof(SStepper)}.");
+            throw new InvalidOperationException($"{nameof(SStep)} must be placed inside {nameof(SStepper)}.");
         Parent.Register(this);
     }
 
-    internal async Task<bool> InvokeValidateAsync()
+    internal async Task<bool> ValidateAsync()
     {
+        if (!OnValidate.HasDelegate) return true;
         var args = new StepValidateArgs();
         await OnValidate.InvokeAsync(args);
         return args.IsValid;
     }
 
-    public void Dispose() { }
+    public void Dispose() => Parent?.Unregister(this);
 }

@@ -1,13 +1,13 @@
 ﻿@implements IDisposable
 @inject SToastService Toasts
 
-<div class="s-toast s-glass @LevelClass @(_leaving ? "s-out" : "s-in")"
-     role="@(Message.Level == SToastLevel.Error ? "alert" : "status")"
+<div class="@Css.Classes("s-toast", "s-glass", $"s-toast-{Message.Color.Key()}", _leaving ? "s-out" : "s-in")"
+     role="@(Message.Color == SColor.Error ? "alert" : "status")"
      @onmouseenter="Pause"
      @onmouseleave="Resume">
 
     <span class="s-toast-icon">
-        <SIcon Name="@LevelIcon" Size="16" />
+        <SIcon Name="@Message.Color.Icon()" Size="16" />
     </span>
 
     <div class="s-toast-body">
@@ -20,19 +20,17 @@
 
     @if (!string.IsNullOrEmpty(Message.ActionText))
     {
-        <button type="button" class="s-toast-action" @onclick="ActAsync">
-            @Message.ActionText
-        </button>
+        <button type="button" class="s-toast-action" @onclick="ActAsync">@Message.ActionText</button>
     }
 
     @if (Message.Dismissible)
     {
-        <button type="button" class="s-toast-x" aria-label="Dismiss" @onclick="DismissAsync">
+        <button type="button" class="s-toast-x" aria-label="@DismissLabel" @onclick="DismissAsync">
             <SIcon Name="@SIcons.X" Size="13" />
         </button>
     }
 
-    @if (Message.DurationMs > 0)
+    @if (AutoDismiss)
     {
         <span class="s-toast-bar"
               style="@($"animation-duration:{Message.DurationMs}ms;animation-play-state:{(_paused ? "paused" : "running")}")"></span>
@@ -40,45 +38,65 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public SToastMessage Message { get; set; } = default!;
+    private const int LeaveAnimationMs = 180;
 
-    private CancellationTokenSource? _cts;
+    [Parameter, EditorRequired] public SToastMessage Message { get; set; } = default!;
+    [Parameter] public string DismissLabel { get; set; } = "Dismiss";
+
+    private CancellationTokenSource? _timer;
+    private DateTime _startedAt;
+    private int _remainingMs;
     private bool _leaving;
     private bool _paused;
-    private int _remaining;
+
+    private bool AutoDismiss => Message.DurationMs > 0;
 
     protected override void OnInitialized()
     {
-        _remaining = Message.DurationMs;
-        if (_remaining > 0) _ = StartAsync();
+        _remainingMs = Message.DurationMs;
+        if (AutoDismiss) StartTimer();
     }
 
-    private async Task StartAsync()
+    private void StartTimer()
     {
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
+        StopTimer();
+        _timer = new CancellationTokenSource();
+        _startedAt = DateTime.UtcNow;
+        _ = RunTimerAsync(_remainingMs, _timer.Token);
+    }
 
+    private async Task RunTimerAsync(int delayMs, CancellationToken token)
+    {
         try
         {
-            await Task.Delay(_remaining, token);
-            if (!token.IsCancellationRequested) await DismissAsync();
+            await Task.Delay(Math.Max(0, delayMs), token);
+            await InvokeAsync(DismissAsync);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void StopTimer()
+    {
+        _timer?.Cancel();
+        _timer?.Dispose();
+        _timer = null;
     }
 
     private void Pause()
     {
-        if (Message.DurationMs <= 0) return;
+        if (!AutoDismiss || _paused || _leaving) return;
         _paused = true;
-        _cts?.Cancel();
+        StopTimer();
+        _remainingMs = Math.Max(0, _remainingMs - (int)(DateTime.UtcNow - _startedAt).TotalMilliseconds);
     }
 
     private void Resume()
     {
-        if (Message.DurationMs <= 0) return;
+        if (!AutoDismiss || !_paused || _leaving) return;
         _paused = false;
-        _ = StartAsync();
+        StartTimer();
     }
 
     private async Task ActAsync()
@@ -86,31 +104,17 @@
         if (Message.OnAction is not null) await Message.OnAction();
         await DismissAsync();
     }
-    
-    private string LevelClass => Message.Level switch
-    {
-        SToastLevel.Success => "s-toast-success",
-        SToastLevel.Warning => "s-toast-warning",
-        SToastLevel.Error   => "s-toast-error",
-        _                   => "s-toast-info"
-    };
-
-    private string LevelIcon => Message.Level switch
-    {
-        SToastLevel.Success => SIcons.CheckCircle,
-        SToastLevel.Warning => SIcons.Warning,
-        SToastLevel.Error   => SIcons.XCircle,
-        _                   => SIcons.Info
-    };
 
     private async Task DismissAsync()
     {
         if (_leaving) return;
         _leaving = true;
-        await InvokeAsync(StateHasChanged);
-        await Task.Delay(180);
+        StopTimer();
+        StateHasChanged();
+
+        await Task.Delay(LeaveAnimationMs);
         Toasts.Remove(Message.Id);
     }
 
-    public void Dispose() => _cts?.Cancel();
+    public void Dispose() => StopTimer();
 }

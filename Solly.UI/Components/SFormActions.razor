@@ -1,6 +1,6 @@
 @inherits SComponentBase
 
-<div class="@Cls("s-form-actions", AlignClass, Sticky ? "s-form-actions-sticky" : null)"
+<div class="@RootClass("s-form-actions", JustifyClass, Sticky ? "s-form-actions-sticky" : null)"
      style="@Style" @attributes="Attributes">
     @ChildContent
 </div>
@@ -8,17 +8,16 @@
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>start | center | end | between</summary>
-    [Parameter] public string Align { get; set; } = "end";
+    [Parameter] public SJustify Justify { get; set; } = SJustify.End;
 
     /// <summary>Stick to the bottom of a scrolling form.</summary>
     [Parameter] public bool Sticky { get; set; }
 
-    private string AlignClass => Align switch
+    private string JustifyClass => Justify switch
     {
-        "start"   => "s-fa-start",
-        "center"  => "s-fa-center",
-        "between" => "s-fa-between",
-        _         => "s-fa-end"
+        SJustify.Start   => "s-fa-start",
+        SJustify.Center  => "s-fa-center",
+        SJustify.Between => "s-fa-between",
+        _                => "s-fa-end"
     };
 }

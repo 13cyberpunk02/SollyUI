@@ -1,6 +1,6 @@
 @inherits SComponentBase
 
-<div class="@Cls("s-form-field", FullWidth ? "s-form-field-full" : null)"
+<div class="@RootClass("s-form-field", FullWidth ? "s-form-field-full" : null)"
      style="@Style" @attributes="Attributes">
     @ChildContent
     @if (!string.IsNullOrEmpty(Help))

@@ -3,12 +3,12 @@
 
 @if (_messages.Count > 0)
 {
-    <div class="s-form-summary">
-        <SAlert Level="SAlertLevel.Error" Title="@Title">
+    <div class="@RootClass("s-form-summary")" style="@Style" @attributes="Attributes">
+        <SAlert Color="SColor.Error" Title="@Title">
             <ul class="s-form-summary-list">
-                @foreach (var msg in _messages)
+                @foreach (var message in _messages)
                 {
-                    <li>@msg</li>
+                    <li>@message</li>
                 }
             </ul>
         </SAlert>
@@ -18,27 +18,35 @@
 @code {
     [CascadingParameter] private EditContext? EditContext { get; set; }
 
-    [Parameter] public string Title { get; set; } = "Проверьте форму";
+    [Parameter] public string Title { get; set; } = "Please fix the following:";
 
-    private readonly List<string> _messages = new();
+    private readonly List<string> _messages = [];
+    private EditContext? _subscribed;
 
-    protected override void OnInitialized()
+    protected override void OnParametersSet()
     {
-        if (EditContext is not null)
-            EditContext.OnValidationStateChanged += OnValidationChanged;
+        if (ReferenceEquals(EditContext, _subscribed)) return;
+
+        Unsubscribe();
+        _messages.Clear();
+        _subscribed = EditContext;
+        if (_subscribed is not null)
+            _subscribed.OnValidationStateChanged += OnValidationStateChanged;
     }
 
-    private void OnValidationChanged(object? sender, ValidationStateChangedEventArgs e)
+    private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs e)
     {
         _messages.Clear();
-        if (EditContext is not null)
-            _messages.AddRange(EditContext.GetValidationMessages());
-        InvokeAsync(StateHasChanged);
+        if (_subscribed is not null) _messages.AddRange(_subscribed.GetValidationMessages());
+        _ = InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose()
+    private void Unsubscribe()
     {
-        if (EditContext is not null)
-            EditContext.OnValidationStateChanged -= OnValidationChanged;
+        if (_subscribed is not null)
+            _subscribed.OnValidationStateChanged -= OnValidationStateChanged;
+        _subscribed = null;
     }
+
+    public void Dispose() => Unsubscribe();
 }

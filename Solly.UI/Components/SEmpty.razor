@@ -1,6 +1,6 @@
 @inherits SComponentBase
 
-<div class="@Cls("s-empty", Compact ? "s-empty-sm" : null)" style="@Style" @attributes="Attributes">
+<div class="@RootClass("s-empty", Compact ? "s-empty-sm" : null)" style="@Style" @attributes="Attributes">
     @if (IconContent is not null)
     {
         <div class="s-empty-icon">@IconContent</div>

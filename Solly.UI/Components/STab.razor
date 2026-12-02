@@ -1,15 +1,19 @@
 ﻿@implements IDisposable
 
+@* Renders nothing itself — STabs draws the header and the active panel. *@
+
 @code {
     [CascadingParameter] private STabs? Parent { get; set; }
 
-    [Parameter] public string Id { get; set; } = $"t{Guid.NewGuid():N}"[..9];
+    /// <summary>Stable id; used with <c>STabs.ActiveId</c>. Generated when not set.</summary>
+    [Parameter] public string Id { get; set; } = SComponentBase.NewId();
+
     [Parameter] public string? Title { get; set; }
     [Parameter] public string? Icon { get; set; }
     [Parameter] public object? Badge { get; set; }
     [Parameter] public bool Disabled { get; set; }
 
-    /// <summary>Keep the panel mounted when inactive. Preserves state, costs memory.</summary>
+    /// <summary>Keep the panel mounted when inactive. Preserves its state, costs memory.</summary>
     [Parameter] public bool KeepAlive { get; set; }
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -18,11 +22,9 @@
     protected override void OnInitialized()
     {
         if (Parent is null)
-            throw new InvalidOperationException($"{nameof(STab)} must be nested inside {nameof(STabs)}.");
+            throw new InvalidOperationException($"{nameof(STab)} must be placed inside {nameof(STabs)}.");
         Parent.Add(this);
     }
-
-   // protected override void OnParametersSet() => Parent?.Refresh();
 
     public void Dispose() => Parent?.Remove(this);
 }

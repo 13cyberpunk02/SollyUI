@@ -2,105 +2,119 @@
 @implements IAsyncDisposable
 @inject SollyInterop Interop
 
-<div @ref="_root" class="s-pop-root @Class" style="@Style">
+<div @ref="_root" class="@RootClass("s-pop-root")" style="@Style" @attributes="Attributes">
     <div @ref="_anchor" class="s-pop-anchor">
         @Anchor
     </div>
 
     @if (_open)
     {
-        <div @ref="_panel" class="s-pop-panel s-glass" role="dialog">
+        <div @ref="_panel" class="@Css.Classes("s-pop-panel", "s-glass", PanelClass)" role="@Role">
             @ChildContent
         </div>
     }
 </div>
 
 @code {
+    /// <summary>The element the panel is attached to.</summary>
     [Parameter] public RenderFragment? Anchor { get; set; }
+
+    /// <summary>Panel content.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Supports <c>@bind-Open</c>; you can also use <see cref="OpenAsync"/> / <see cref="CloseAsync"/>.</summary>
+    [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    [Parameter] public SPlacement Placement { get; set; } = SPlacement.Bottom;
+    [Parameter] public SAlign Align { get; set; } = SAlign.Start;
+
+    /// <summary>Gap between anchor and panel, px.</summary>
+    [Parameter] public int Offset { get; set; } = 6;
+
+    /// <summary>Shrink the panel to the space available above/below the anchor.</summary>
+    [Parameter] public bool FitHeight { get; set; } = true;
+
+    [Parameter] public string? PanelClass { get; set; }
+    [Parameter] public string Role { get; set; } = "dialog";
 
     private ElementReference _root;
     private ElementReference _anchor;
     private ElementReference _panel;
 
     private bool _open;
-    private bool _needsPosition;
+    private bool? _lastOpenParam;
+    private bool _needsSetup;
+
     private DotNetObjectReference<SPopover>? _self;
-    private IJSObjectReference? _dismiss;
+    private JsHandle? _portal;
+    private JsHandle? _dismiss;
 
     public bool IsOpen => _open;
 
-    public async Task OpenAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        if (_open) return;
-        _open = true;
-        _needsPosition = true;
-        StateHasChanged();
-        await OpenChanged.InvokeAsync(true);
+        if (_lastOpenParam == Open) return;
+        var first = _lastOpenParam is null;
+        _lastOpenParam = Open;
+        if (first && !Open) return;
+
+        if (Open) await SetOpenAsync(true, notify: false);
+        else await SetOpenAsync(false, notify: false);
     }
 
-    public async Task CloseAsync()
-    {
-        if (!_open) return;
-        _open = false;
-        await DisposeDismissAsync();
-        StateHasChanged();
-        await OpenChanged.InvokeAsync(false);
-    }
+    public Task OpenAsync() => SetOpenAsync(true, notify: true);
 
-    public Task ToggleAsync() => _open ? CloseAsync() : OpenAsync();
+    public Task CloseAsync() => SetOpenAsync(false, notify: true);
 
+    public Task ToggleAsync() => SetOpenAsync(!_open, notify: true);
+
+    /// <summary>Called by the JS dismiss handler (outside click, Escape, scroll, resize).</summary>
     [JSInvokable]
-    public async Task OnDismissAsync()
+    public Task OnDismissAsync() => CloseAsync();
+
+    private async Task SetOpenAsync(bool open, bool notify)
     {
-        await CloseAsync();
-        StateHasChanged();
-    }
-    
-    private async ValueTask DisposeDismissAsync()
-    {
-        if (_portal is not null)
+        if (_open == open) return;
+
+        if (open)
         {
-            var p = _portal;
-            _portal = null;
-            try { await p.InvokeVoidAsync("dispose"); await p.DisposeAsync(); }
-            catch (JSDisconnectedException) { }
-            catch (ObjectDisposedException) { }
-            catch (TaskCanceledException) { }
+            _open = true;
+            _needsSetup = true;
+        }
+        else
+        {
+            // detach JS first: the portal puts the panel back before Blazor removes it
+            await TeardownAsync();
+            _open = false;
         }
 
-        if (_dismiss is null) return;
-        var d = _dismiss;
+        StateHasChanged();
+        if (notify) await OpenChanged.InvokeAsync(open);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_needsSetup || !_open) return;
+        _needsSetup = false;
+
+        _self ??= DotNetObjectReference.Create(this);
+        _portal = await Interop.PortalAsync(_panel);
+        await Interop.PositionAsync(_panel, _anchor, Placement, Align, Offset, FitHeight);
+        _dismiss = await Interop.RegisterDismissAsync(_root, _panel, _self);
+    }
+
+    private async ValueTask TeardownAsync()
+    {
+        await _dismiss.ReleaseAsync();
         _dismiss = null;
-        try { await d.InvokeVoidAsync("dispose"); await d.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
-        catch (ObjectDisposedException) { }
-        catch (TaskCanceledException) { }
+        await _portal.ReleaseAsync();
+        _portal = null;
     }
 
     public async ValueTask DisposeAsync()
     {
-        await DisposeDismissAsync();
+        await TeardownAsync();
         _self?.Dispose();
-    }
-    
-    private IJSObjectReference? _portal;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_needsPosition || !_open) return;
-        _needsPosition = false;
-
-        try
-        {
-            _portal = await Interop.PortalAsync(_panel);
-            await Interop.AnchorAsync(_panel, _anchor);
-            _self ??= DotNetObjectReference.Create(this);
-            _dismiss = await Interop.RegisterDismissAsync(_root, _panel, _self);
-        }
-        catch (JSDisconnectedException) { }
-        catch (ObjectDisposedException) { }
-        catch (JSException ex) { Console.Error.WriteLine($"[Sollly] {ex.Message}"); }
     }
 }

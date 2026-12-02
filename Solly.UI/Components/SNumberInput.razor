@@ -1,26 +1,26 @@
 @typeparam TValue
-@using System.Linq.Expressions
-@inherits SComponentBase
+@inherits SFieldBase<TValue>
 
-<div class="s-field @Class" style="@Style">
-    @if (!string.IsNullOrEmpty(Label))
-    {
-        <SLabel For="@Uid" Required="@Required">@Label</SLabel>
-    }
+<div class="@RootClass("s-field")" style="@Style">
+    @RenderLabel(Uid)
 
-    <div class="s-num-wrap @(Disabled ? "s-disabled" : null)">
+    <div class="@Css.Classes("s-num-wrap", Disabled ? "s-disabled" : null)">
         @if (!string.IsNullOrEmpty(Prefix))
         {
             <span class="s-num-affix s-num-prefix">@Prefix</span>
         }
 
         <input id="@Uid"
-               class="s-num"
+               class="@Css.Classes("s-num", ValidationClass)"
                type="text"
-               inputmode="@InputMode"
+               role="spinbutton"
+               inputmode="@(Decimals > 0 ? "decimal" : "numeric")"
                autocomplete="off"
                placeholder="@Placeholder"
                disabled="@Disabled"
+               aria-valuenow="@Current?.ToString(CultureInfo.InvariantCulture)"
+               aria-valuemin="@(Min == decimal.MinValue ? null : Min.ToString(CultureInfo.InvariantCulture))"
+               aria-valuemax="@(Max == decimal.MaxValue ? null : Max.ToString(CultureInfo.InvariantCulture))"
                value="@_text"
                @oninput="OnInputAsync"
                @onblur="OnBlurAsync"
@@ -36,13 +36,13 @@
         {
             <div class="s-num-steppers">
                 <button type="button" class="s-num-step" tabindex="-1"
-                        aria-label="Increment"
+                        aria-label="@IncrementLabel"
                         disabled="@(Disabled || AtMax)"
                         @onclick="() => StepAsync(1)">
                     <SIcon Name="@SIcons.ChevronUp" Size="13" Weight="2.4" />
                 </button>
                 <button type="button" class="s-num-step" tabindex="-1"
-                        aria-label="Decrement"
+                        aria-label="@DecrementLabel"
                         disabled="@(Disabled || AtMin)"
                         @onclick="() => StepAsync(-1)">
                     <SIcon Name="@SIcons.ChevronDown" Size="13" Weight="2.4" />
@@ -51,25 +51,10 @@
         }
     </div>
 
-    @if (!string.IsNullOrEmpty(Hint))
-    {
-        <div class="s-hint">@Hint</div>
-    }
-    @if (_edit is not null && ValueExpression is not null)
-    {
-        <ValidationMessage For="@ValueExpression" class="s-error" />
-    }
+    @RenderFooter()
 </div>
 
 @code {
-    [CascadingParameter] private EditContext? _edit { get; set; }
-
-    [Parameter] public TValue? Value { get; set; }
-    [Parameter] public EventCallback<TValue?> ValueChanged { get; set; }
-    [Parameter] public Expression<Func<TValue?>>? ValueExpression { get; set; }
-
-    [Parameter] public string? Label { get; set; }
-    [Parameter] public string? Hint { get; set; }
     [Parameter] public string? Placeholder { get; set; }
     [Parameter] public string? Prefix { get; set; }
     [Parameter] public string? Suffix { get; set; }
@@ -79,33 +64,28 @@
     [Parameter] public decimal Step { get; set; } = 1;
 
     /// <summary>Decimal places. 0 = integers only.</summary>
-    [Parameter] public int Decimals { get; set; } = 0;
+    [Parameter] public int Decimals { get; set; }
 
     [Parameter] public bool ShowSteppers { get; set; } = true;
-    [Parameter] public bool Disabled { get; set; }
-    [Parameter] public bool Required { get; set; }
 
-    /// <summary>Clamp to Min/Max on blur instead of rejecting the input.</summary>
+    /// <summary>Clamp to Min/Max on blur (default). When false, values are clamped while typing.</summary>
     [Parameter] public bool ClampOnBlur { get; set; } = true;
 
-    private string _text = "";
-    private FieldIdentifier _field;
+    [Parameter] public string IncrementLabel { get; set; } = "Increment";
+    [Parameter] public string DecrementLabel { get; set; } = "Decrement";
 
-    private string InputMode => Decimals > 0 ? "decimal" : "numeric";
+    private string _text = "";
+
+    private static CultureInfo Culture => CultureInfo.CurrentCulture;
 
     private decimal? Current => TryParse(_text, out var d) ? d : null;
     private bool AtMax => Current is { } c && c >= Max;
     private bool AtMin => Current is { } c && c <= Min;
 
-    private static CultureInfo Culture => CultureInfo.CurrentCulture;
-
     protected override void OnParametersSet()
     {
-        if (_edit is not null && ValueExpression is not null)
-            _field = FieldIdentifier.Create(ValueExpression);
-
-        // keep the box in sync with the model unless the user is mid-edit
-        var incoming = ToDecimal(Value);
+        // keep the box in sync with the model, without clobbering a half-typed number
+        var incoming = NumericConverter.ToDecimal(Value);
         if (incoming is null)
         {
             if (Current is not null) _text = "";
@@ -116,7 +96,7 @@
         }
     }
 
-    private bool TryParse(string? s, out decimal result)
+    private static bool TryParse(string? s, out decimal result)
     {
         result = 0;
         if (string.IsNullOrWhiteSpace(s)) return false;
@@ -125,125 +105,83 @@
     }
 
     private string Format(decimal d) =>
-        Decimals > 0 ? d.ToString($"0.{new string('#', Decimals)}", Culture)
-                     : d.ToString("0", Culture);
+        d.ToString(Decimals > 0 ? $"0.{new string('#', Decimals)}" : "0", Culture);
 
-    private static decimal? ToDecimal(TValue? v) => v switch
-    {
-        null => null,
-        int i => i,
-        long l => l,
-        double db => (decimal)db,
-        float f => (decimal)f,
-        decimal m => m,
-        short s => s,
-        byte b => b,
-        _ => null
-    };
-
-    private static TValue? FromDecimal(decimal d)
-    {
-        var t = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
-
-        object boxed = t switch
-        {
-            _ when t == typeof(int)     => (int)d,
-            _ when t == typeof(long)    => (long)d,
-            _ when t == typeof(double)  => (double)d,
-            _ when t == typeof(float)   => (float)d,
-            _ when t == typeof(decimal) => d,
-            _ when t == typeof(short)   => (short)d,
-            _ when t == typeof(byte)    => (byte)d,
-            _ => d
-        };
-
-        return (TValue)boxed;
-    }
-
-    /// <summary>Strips anything that isn't a digit, sign, or the culture's decimal separator.</summary>
+    /// <summary>Keeps digits, a leading minus (when negatives are allowed) and one decimal separator.</summary>
     private string Sanitize(string raw)
     {
-        var sep = Culture.NumberFormat.NumberDecimalSeparator;
+        var separator = Culture.NumberFormat.NumberDecimalSeparator;
         var sb = new StringBuilder(raw.Length);
-        var seenSep = false;
+        var seenSeparator = false;
 
         for (var i = 0; i < raw.Length; i++)
         {
             var ch = raw[i];
 
-            if (char.IsDigit(ch)) { sb.Append(ch); continue; }
-
-            // leading minus only, and only when negatives are allowed
-            if ((ch == '-' || ch == '\u2212') && sb.Length == 0 && Min < 0) { sb.Append('-'); continue; }
-
-            if (Decimals > 0 && !seenSep)
+            if (char.IsDigit(ch))
             {
-                // accept both the culture separator and a plain dot/comma
-                if (raw.AsSpan(i).StartsWith(sep, StringComparison.Ordinal))
-                {
-                    sb.Append(sep);
-                    seenSep = true;
-                    i += sep.Length - 1;
-                    continue;
-                }
-                if (ch == '.' || ch == ',')
-                {
-                    sb.Append(sep);
-                    seenSep = true;
-                    continue;
-                }
+                sb.Append(ch);
+                continue;
+            }
+
+            if (ch is '-' or '−' && sb.Length == 0 && Min < 0)
+            {
+                sb.Append('-');
+                continue;
+            }
+
+            if (Decimals <= 0 || seenSeparator) continue;
+
+            // accept the culture separator as well as a plain dot or comma
+            if (raw.AsSpan(i).StartsWith(separator, StringComparison.Ordinal))
+            {
+                sb.Append(separator);
+                seenSeparator = true;
+                i += separator.Length - 1;
+            }
+            else if (ch is '.' or ',')
+            {
+                sb.Append(separator);
+                seenSeparator = true;
             }
         }
 
         var s = sb.ToString();
+        if (!seenSeparator) return s;
 
         // trim excess decimals
-        if (Decimals > 0 && seenSep)
-        {
-            var idx = s.IndexOf(sep, StringComparison.Ordinal);
-            var frac = s.Length - idx - sep.Length;
-            if (frac > Decimals) s = s[..(idx + sep.Length + Decimals)];
-        }
-
-        return s;
+        var index = s.IndexOf(separator, StringComparison.Ordinal);
+        var fraction = s.Length - index - separator.Length;
+        return fraction > Decimals ? s[..(index + separator.Length + Decimals)] : s;
     }
 
     private async Task OnInputAsync(ChangeEventArgs e)
     {
-        var raw = e.Value?.ToString() ?? "";
-        var clean = Sanitize(raw);
+        _text = Sanitize(e.Value?.ToString() ?? "");
 
-        _text = clean;
-
-        if (string.IsNullOrEmpty(clean) || clean == "-")
+        if (_text.Length == 0 || _text == "-")
         {
             await CommitAsync(null);
             return;
         }
 
-        if (!TryParse(clean, out var d)) return;
+        if (!TryParse(_text, out var d)) return;
 
-        // don't clamp while typing — "1" on the way to "150" would become Max
+        // don't clamp while typing by default — "1" on the way to "150" would snap to Min
         if (!ClampOnBlur) d = Math.Clamp(d, Min, Max);
-
         await CommitAsync(d);
     }
 
     private async Task OnBlurAsync()
     {
-        if (string.IsNullOrWhiteSpace(_text))
+        if (!TryParse(_text, out var d))
         {
             _text = "";
             await CommitAsync(null);
             return;
         }
 
-        if (!TryParse(_text, out var d)) { _text = ""; await CommitAsync(null); return; }
-
-        if (ClampOnBlur) d = Math.Clamp(d, Min, Max);
-
-        _text = Format(d);
-        await CommitAsync(d);
+        await SetAsync(ClampOnBlur ? Math.Clamp(d, Min, Max) : d);
     }
 
     private async Task OnKeyDownAsync(KeyboardEventArgs e)
@@ -259,28 +197,19 @@
         }
     }
 
-    private async Task StepAsync(int direction)
+    private Task StepAsync(int direction)
     {
         var start = Current ?? (Min == decimal.MinValue ? 0 : Min);
-        await SetAsync(start + Step * direction);
+        return SetAsync(start + Step * direction);
     }
 
-    private async Task SetAsync(decimal d)
+    private Task SetAsync(decimal d)
     {
         d = Math.Clamp(d, Min, Max);
         _text = Format(d);
-        await CommitAsync(d);
+        return CommitAsync(d);
     }
 
-    private async Task CommitAsync(decimal? d)
-    {
-        var next = d is null ? default : FromDecimal(d.Value);
-        Value = next;
-        await ValueChanged.InvokeAsync(next);
-
-        if (_edit is not null && ValueExpression is not null)
-            _edit.NotifyFieldChanged(_field);
-
-        StateHasChanged();
-    }
+    private Task CommitAsync(decimal? d) =>
+        SetValueAsync(d is null ? default : NumericConverter.FromDecimal<TValue>(d.Value));
 }

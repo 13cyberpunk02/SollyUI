@@ -1,20 +1,24 @@
 @inherits SComponentBase
 @implements IDisposable
 
+@* Renders nothing itself — SBreadcrumbs draws the items it collects. *@
+
 @code {
     [CascadingParameter] private SBreadcrumbs? Parent { get; set; }
 
     [Parameter] public string? Href { get; set; }
     [Parameter] public string? Icon { get; set; }
+
+    /// <summary>Plain-text label. <see cref="ChildContent"/> takes precedence.</summary>
     [Parameter] public string? Label { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    internal string? RenderLabel => Label;
+    internal RenderFragment Content => ChildContent ?? (b => b.AddContent(0, Label));
 
     protected override void OnInitialized()
     {
         if (Parent is null)
-            throw new InvalidOperationException($"{nameof(SBreadcrumb)} must be inside {nameof(SBreadcrumbs)}.");
+            throw new InvalidOperationException($"{nameof(SBreadcrumb)} must be placed inside {nameof(SBreadcrumbs)}.");
         Parent.Register(this);
     }
 

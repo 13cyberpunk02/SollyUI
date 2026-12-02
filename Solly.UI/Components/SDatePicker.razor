@@ -1,28 +1,27 @@
-﻿@inherits InputBase<DateTime?>
+﻿@inherits SFieldBase<DateTime?>
 @inject SollyInterop Interop
 
-<div class="s-field @Class" style="@Style">
-    @if (!string.IsNullOrEmpty(Label))
-    {
-        <SLabel Required="@Required">@Label</SLabel>
-    }
+<div class="@RootClass("s-field")" style="@Style">
+    @RenderLabel()
 
-    <SPopover @ref="_pop" OpenChanged="OnOpenChanged">
+    <SPopover @ref="_popover" OpenChanged="OnOpenChanged">
         <Anchor>
-            <div class="s-dp-trigger s-glass @(Disabled ? "s-disabled" : null)"
+            <div class="@Css.Classes("s-dp-trigger", "s-glass", ValidationClass, Disabled ? "s-disabled" : null)"
                  tabindex="@(Disabled ? -1 : 0)"
                  role="combobox"
-                 aria-expanded="@(_pop?.IsOpen == true)"
+                 aria-haspopup="dialog"
+                 aria-expanded="@(_popover?.IsOpen == true ? "true" : "false")"
                  @onclick="ToggleAsync"
-                 @onkeydown="OnTriggerKeyDownAsync">
+                 @onkeydown="OnTriggerKeyDownAsync"
+                 @attributes="Attributes">
                 <SIcon Name="@SIcons.Calendar" Class="s-dp-icon" />
-                <span class="s-dp-value @(CurrentValue.HasValue ? null : "s-placeholder")">
-                    @(CurrentValue?.ToString(Format) ?? Placeholder)
+                <span class="@Css.Classes("s-dp-value", Value.HasValue ? null : "s-placeholder")">
+                    @(Value?.ToString(Format, Culture) ?? Placeholder)
                 </span>
-                @if (Clearable && CurrentValue.HasValue && !Disabled)
+                @if (Clearable && Value.HasValue && !Disabled)
                 {
-                    <button type="button" class="s-dp-clear" tabindex="-1"
-                            aria-label="Clear" @onclick:stopPropagation="true" @onclick="ClearAsync">
+                    <button type="button" class="s-dp-clear" tabindex="-1" aria-label="@ClearText"
+                            @onclick:stopPropagation="true" @onclick="ClearAsync">
                         <SIcon Name="@SIcons.X" Size="14" />
                     </button>
                 }
@@ -30,36 +29,35 @@
         </Anchor>
 
         <ChildContent>
-            <div class="s-cal" @onkeydown="OnCalKeyAsync" tabindex="-1" @ref="_cal">
+            <div class="s-cal" @ref="_calendar" tabindex="-1" @onkeydown="OnCalendarKeyDownAsync">
                 <div class="s-cal-head">
-                    <button type="button" class="s-cal-nav" @onclick="PrevMonth" aria-label="Previous month">
+                    <button type="button" class="s-cal-nav" aria-label="@PreviousMonthLabel" @onclick="() => ShiftMonth(-1)">
                         <SIcon Name="@SIcons.ChevronLeft" Size="16" />
                     </button>
-                    <span class="s-cal-title">@_view.ToString("MMMM yyyy", Culture)</span>
-                    <button type="button" class="s-cal-nav" @onclick="NextMonth" aria-label="Next month">
+                    <span class="s-cal-title" aria-live="polite">@_view.ToString("MMMM yyyy", Culture)</span>
+                    <button type="button" class="s-cal-nav" aria-label="@NextMonthLabel" @onclick="() => ShiftMonth(1)">
                         <SIcon Name="@SIcons.ChevronRight" Size="16" />
                     </button>
                 </div>
 
                 <div class="s-cal-grid" role="grid">
-                    @foreach (var d in DayNames)
+                    @foreach (var name in DayNames)
                     {
-                        <div class="s-cal-dow">@d</div>
+                        <div class="s-cal-dow" role="columnheader">@name</div>
                     }
-                    @foreach (var day in Days())
+                    @foreach (var day in VisibleDays())
                     {
-                        var outside = day.Month != _view.Month;
-                        var selected = CurrentValue?.Date == day.Date;
-                        var today = day.Date == DateTime.Today;
-                        var focused = day.Date == _focus.Date;
-                        var disabled = IsDisabled(day);
-
+                        var selected = Value?.Date == day;
                         <button type="button"
-                                class="s-cal-day @(outside ? "s-outside" : null) @(selected ? "s-selected" : null) @(today ? "s-today" : null) @(focused ? "s-focus" : null)"
+                                class="@Css.Classes("s-cal-day",
+                                           day.Month != _view.Month ? "s-outside" : null,
+                                           selected ? "s-selected" : null,
+                                           day == DateTime.Today ? "s-today" : null,
+                                           day == _focus ? "s-focus" : null)"
                                 tabindex="-1"
                                 role="gridcell"
-                                aria-selected="@selected"
-                                disabled="@disabled"
+                                aria-selected="@(selected ? "true" : "false")"
+                                disabled="@IsOutOfRange(day)"
                                 @onclick="() => PickAsync(day)">
                             @day.Day
                         </button>
@@ -67,77 +65,67 @@
                 </div>
 
                 <div class="s-cal-foot">
-                    <button type="button" class="s-cal-today" @onclick="GoToday">Today</button>
-                    @if (Clearable && CurrentValue.HasValue)
+                    <button type="button" class="s-cal-today" @onclick="GoToToday">@TodayText</button>
+                    @if (Clearable && Value.HasValue)
                     {
-                        <button type="button" class="s-cal-today" @onclick="ClearAsync">Clear</button>
+                        <button type="button" class="s-cal-today" @onclick="ClearAsync">@ClearText</button>
                     }
                 </div>
             </div>
         </ChildContent>
     </SPopover>
+
+    @RenderFooter()
 </div>
 
 @code {
-    [Parameter] public string? Label { get; set; }
     [Parameter] public string Placeholder { get; set; } = "Pick a date…";
-    [Parameter] public string Format { get; set; } = "dd.MM.yyyy";
-    [Parameter] public bool Disabled { get; set; }
-    [Parameter] public bool Required { get; set; }
+
+    /// <summary>Display format of the selected date (current culture).</summary>
+    [Parameter] public string Format { get; set; } = "d";
+
     [Parameter] public bool Clearable { get; set; } = true;
     [Parameter] public DateTime? Min { get; set; }
     [Parameter] public DateTime? Max { get; set; }
-    [Parameter] public string? Class { get; set; }
-    [Parameter] public string? Style { get; set; }
 
-    private ElementReference _cal;
+    [Parameter] public string TodayText { get; set; } = "Today";
+    [Parameter] public string ClearText { get; set; } = "Clear";
+    [Parameter] public string PreviousMonthLabel { get; set; } = "Previous month";
+    [Parameter] public string NextMonthLabel { get; set; } = "Next month";
+
+    private SPopover? _popover;
+    private ElementReference _calendar;
+    private DateTime _view = FirstOfMonth(DateTime.Today);
     private DateTime _focus = DateTime.Today;
-    private bool _focusCal;
-    private SPopover? _pop;
-    private DateTime _view = DateTime.Today;
+    private bool _focusCalendar;
 
-    private static System.Globalization.CultureInfo Culture
-        => System.Globalization.CultureInfo.CurrentCulture;
+    private static CultureInfo Culture => CultureInfo.CurrentCulture;
+
+    private static DayOfWeek FirstDayOfWeek => Culture.DateTimeFormat.FirstDayOfWeek;
 
     private static IEnumerable<string> DayNames
     {
         get
         {
-            var first = (int)Culture.DateTimeFormat.FirstDayOfWeek;
             var names = Culture.DateTimeFormat.AbbreviatedDayNames;
-            for (var i = 0; i < 7; i++) yield return names[(first + i) % 7];
+            for (var i = 0; i < 7; i++) yield return names[((int)FirstDayOfWeek + i) % 7];
         }
     }
 
-    private IEnumerable<DateTime> Days()
+    private static DateTime FirstOfMonth(DateTime d) => new(d.Year, d.Month, 1);
+
+    private static int OffsetInWeek(DateTime d) => ((int)d.DayOfWeek - (int)FirstDayOfWeek + 7) % 7;
+
+    /// <summary>Six full weeks starting on the culture's first day of the week.</summary>
+    private IEnumerable<DateTime> VisibleDays()
     {
-        var first = new DateTime(_view.Year, _view.Month, 1);
-        var firstDow = (int)Culture.DateTimeFormat.FirstDayOfWeek;
-        var offset = ((int)first.DayOfWeek - firstDow + 7) % 7;
-        var start = first.AddDays(-offset);
+        var start = _view.AddDays(-OffsetInWeek(_view));
         for (var i = 0; i < 42; i++) yield return start.AddDays(i);
     }
 
-    private bool IsDisabled(DateTime d)
-        => (Min.HasValue && d.Date < Min.Value.Date) || (Max.HasValue && d.Date > Max.Value.Date);
+    private bool IsOutOfRange(DateTime d) =>
+        (Min.HasValue && d.Date < Min.Value.Date) || (Max.HasValue && d.Date > Max.Value.Date);
 
-    private void OnOpenChanged(bool open)
-    {
-        if (!open) return;
-        _view = CurrentValue ?? DateTime.Today;
-        _focus = ClampToRange(CurrentValue ?? DateTime.Today);
-        _focusCal = true;
-    }
-    
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_focusCal) return;
-        _focusCal = false;
-        try { await Interop.FocusAsync(_cal); }
-        catch (JSException) { }
-        catch (JSDisconnectedException) { }
-    }
-    
     private DateTime ClampToRange(DateTime d)
     {
         if (Min.HasValue && d.Date < Min.Value.Date) return Min.Value.Date;
@@ -145,119 +133,70 @@
         return d.Date;
     }
 
-    
-    private async Task OnTriggerKeyAsync(KeyboardEventArgs e)
+    private void OnOpenChanged(bool open)
     {
-        if (Disabled || _pop is null) return;
-        if (e.Key is "Enter" or " " or "ArrowDown") await _pop.OpenAsync();
+        if (!open) return;
+        _focus = ClampToRange(Value ?? DateTime.Today);
+        _view = FirstOfMonth(_focus);
+        _focusCalendar = true;
     }
-    
-    private async Task ToggleAsync()
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (Disabled || _pop is null) return;
-        await _pop.ToggleAsync();
+        if (!_focusCalendar) return;
+        _focusCalendar = false;
+        await Interop.FocusAsync(_calendar);
     }
+
+    private Task ToggleAsync() => Disabled || _popover is null ? Task.CompletedTask : _popover.ToggleAsync();
 
     private async Task OnTriggerKeyDownAsync(KeyboardEventArgs e)
     {
-        if (e.Key is "Enter" or " ") await ToggleAsync();
+        if (e.Key is "Enter" or " " or "ArrowDown") await ToggleAsync();
     }
 
-    private void PrevMonth() => _view = _view.AddMonths(-1);
-    private void NextMonth() => _view = _view.AddMonths(1);
+    private void ShiftMonth(int months) => _view = _view.AddMonths(months);
 
-    private async Task PickAsync(DateTime d)
-    {
-        CurrentValue = d.Date;
-        if (_pop is not null) await _pop.CloseAsync();
-    }
-
-    private Task ClearAsync()
-    {
-        CurrentValue = null;
-        return Task.CompletedTask;
-    }
-
-    protected override bool TryParseValueFromString(
-        string? value, out DateTime? result, out string? validationErrorMessage)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            result = null;
-            validationErrorMessage = null;
-            return true;
-        }
-        if (DateTime.TryParse(value, Culture, out var d))
-        {
-            result = d;
-            validationErrorMessage = null;
-            return true;
-        }
-        result = null;
-        validationErrorMessage = $"The {FieldIdentifier.FieldName} field is not a valid date.";
-        return false;
-    }
-    
-    private async Task OnCalKeyAsync(KeyboardEventArgs e)
-    {
-        if (_pop is null) return;
-
-        var next = _focus;
-
-        switch (e.Key)
-        {
-            case "ArrowLeft":  next = _focus.AddDays(-1); break;
-            case "ArrowRight": next = _focus.AddDays(1); break;
-            case "ArrowUp":    next = _focus.AddDays(-7); break;
-            case "ArrowDown":  next = _focus.AddDays(7); break;
-
-            case "Home":
-            {
-                var dow = (int)Culture.DateTimeFormat.FirstDayOfWeek;
-                var off = ((int)_focus.DayOfWeek - dow + 7) % 7;
-                next = _focus.AddDays(-off);
-                break;
-            }
-            case "End":
-            {
-                var dow = (int)Culture.DateTimeFormat.FirstDayOfWeek;
-                var off = ((int)_focus.DayOfWeek - dow + 7) % 7;
-                next = _focus.AddDays(6 - off);
-                break;
-            }
-
-            case "PageUp":
-                next = e.ShiftKey ? _focus.AddYears(-1) : _focus.AddMonths(-1);
-                break;
-            case "PageDown":
-                next = e.ShiftKey ? _focus.AddYears(1) : _focus.AddMonths(1);
-                break;
-
-            case "Enter":
-            case " ":
-                if (!IsDisabled(_focus)) await PickAsync(_focus);
-                return;
-
-            case "Escape":
-                await _pop.CloseAsync();
-                return;
-
-            default:
-                return;
-        }
-
-        if (IsDisabled(next)) return;
-
-        _focus = next;
-        if (_focus.Month != _view.Month || _focus.Year != _view.Year)
-            _view = new DateTime(_focus.Year, _focus.Month, 1);
-
-        StateHasChanged();
-    }
-
-    private void GoToday()
+    private void GoToToday()
     {
         _focus = ClampToRange(DateTime.Today);
-        _view = new DateTime(_focus.Year, _focus.Month, 1);
+        _view = FirstOfMonth(_focus);
+    }
+
+    private async Task PickAsync(DateTime day)
+    {
+        if (IsOutOfRange(day)) return;
+        await SetValueAsync(day.Date);
+        if (_popover is not null) await _popover.CloseAsync();
+    }
+
+    private Task ClearAsync() => SetValueAsync(null);
+
+    private async Task OnCalendarKeyDownAsync(KeyboardEventArgs e)
+    {
+        var next = e.Key switch
+        {
+            "ArrowLeft"  => _focus.AddDays(-1),
+            "ArrowRight" => _focus.AddDays(1),
+            "ArrowUp"    => _focus.AddDays(-7),
+            "ArrowDown"  => _focus.AddDays(7),
+            "Home"       => _focus.AddDays(-OffsetInWeek(_focus)),
+            "End"        => _focus.AddDays(6 - OffsetInWeek(_focus)),
+            "PageUp"     => e.ShiftKey ? _focus.AddYears(-1) : _focus.AddMonths(-1),
+            "PageDown"   => e.ShiftKey ? _focus.AddYears(1) : _focus.AddMonths(1),
+            _            => (DateTime?)null
+        };
+
+        if (next is null)
+        {
+            if (e.Key is "Enter" or " ") await PickAsync(_focus);
+            else if (e.Key == "Escape" && _popover is not null) await _popover.CloseAsync();
+            return;
+        }
+
+        if (IsOutOfRange(next.Value)) return;
+
+        _focus = next.Value;
+        if (_focus.Month != _view.Month || _focus.Year != _view.Year) _view = FirstOfMonth(_focus);
     }
 }

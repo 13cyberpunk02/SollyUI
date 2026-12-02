@@ -1,41 +1,59 @@
 ﻿namespace Solly.UI.Core;
 
+/// <summary>Queue of toast notifications rendered by <c>SToastHost</c>. Scoped per user/circuit.</summary>
 public sealed class SToastService
 {
-    private readonly List<SToastMessage> _items = new();
+    public const int DefaultDurationMs = 4000;
+    public const int ErrorDurationMs = 7000;
 
-    public IReadOnlyList<SToastMessage> Items => _items;
+    private readonly List<SToastMessage> _items = [];
+    private readonly Lock _lock = new();
+
+    /// <summary>Snapshot of the current toasts.</summary>
+    public IReadOnlyList<SToastMessage> Items
+    {
+        get
+        {
+            lock (_lock) return [.. _items];
+        }
+    }
 
     public event Action? Changed;
 
-    public void Show(SToastMessage m)
+    public Guid Show(SToastMessage message)
     {
-        _items.Add(m);
+        ArgumentNullException.ThrowIfNull(message);
+        lock (_lock) _items.Add(message);
         Changed?.Invoke();
+        return message.Id;
     }
 
-    public void Info(string text, string? title = null) =>
-        Show(new SToastMessage { Text = text, Title = title, Level = SToastLevel.Info });
+    public Guid Info(string text, string? title = null) =>
+        Show(new SToastMessage { Text = text, Title = title, Color = SColor.Info });
 
-    public void Success(string text, string? title = null) =>
-        Show(new SToastMessage { Text = text, Title = title, Level = SToastLevel.Success });
+    public Guid Success(string text, string? title = null) =>
+        Show(new SToastMessage { Text = text, Title = title, Color = SColor.Success });
 
-    public void Warning(string text, string? title = null) =>
-        Show(new SToastMessage { Text = text, Title = title, Level = SToastLevel.Warning });
+    public Guid Warning(string text, string? title = null) =>
+        Show(new SToastMessage { Text = text, Title = title, Color = SColor.Warning });
 
-    public void Error(string text, string? title = null) =>
-        Show(new SToastMessage { Text = text, Title = title, Level = SToastLevel.Error, DurationMs = 7000 });
+    public Guid Error(string text, string? title = null) =>
+        Show(new SToastMessage { Text = text, Title = title, Color = SColor.Error, DurationMs = ErrorDurationMs });
 
     public void Remove(Guid id)
     {
-        var n = _items.RemoveAll(x => x.Id == id);
-        if (n > 0) Changed?.Invoke();
+        int removed;
+        lock (_lock) removed = _items.RemoveAll(x => x.Id == id);
+        if (removed > 0) Changed?.Invoke();
     }
 
     public void Clear()
     {
-        if (_items.Count == 0) return;
-        _items.Clear();
+        lock (_lock)
+        {
+            if (_items.Count == 0) return;
+            _items.Clear();
+        }
         Changed?.Invoke();
     }
 }

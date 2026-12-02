@@ -1,10 +1,9 @@
 @inherits SComponentBase
 
-<div class="@Cls("s-header")" style="@Style" @attributes="Attributes">
+<div class="@RootClass("s-header")" style="@Style" @attributes="Attributes">
     @if (Shell is not null)
     {
-        <button type="button" class="s-header-burger" aria-label="Toggle menu"
-                @onclick="Shell.ToggleMobile">
+        <button type="button" class="s-header-burger" aria-label="@MenuLabel" @onclick="Shell.ToggleMobile">
             <SIcon Name="@SIcons.Menu" Size="18" />
         </button>
     }
@@ -32,5 +31,10 @@
 
     [Parameter] public string? Title { get; set; }
     [Parameter] public RenderFragment? StartContent { get; set; }
+
+    /// <summary>Content aligned to the end of the header.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Accessible label of the mobile menu button.</summary>
+    [Parameter] public string MenuLabel { get; set; } = "Toggle menu";
 }

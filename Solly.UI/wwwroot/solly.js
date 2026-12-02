@@ -1,53 +1,142 @@
-﻿const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-const KEY = 'solly-theme';
+﻿// SollyUI interop module.
+// Every function that installs listeners returns a handle object with a dispose() method;
+// the .NET side wraps it in JsHandle and calls dispose() on teardown.
 
-export function anchor(el, anchorEl) {
+const THEME_KEY = 'solly-theme';
+const PALETTE_KEY = 'solly-palette';
+const VIEWPORT_MARGIN = 8;
+
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+const safeInvoke = (dotnet, method, ...args) => {
+    try {
+        return dotnet.invokeMethodAsync(method, ...args).catch(() => { });
+    } catch {
+        // the .NET object was disposed — nothing to notify
+    }
+};
+
+const noopHandle = { dispose: () => { } };
+
+/* ------------------------------------------------------------------ */
+/* module init                                                         */
+/* ------------------------------------------------------------------ */
+
+let initialized = false;
+
+/** Installs document-level behaviour shared by all components. Idempotent. */
+export function init() {
+    if (initialized) return;
+    initialized = true;
+
+    // pointer glow for .s-btn — done here, not in .NET, to avoid a render per mouse move
+    document.addEventListener('pointermove', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('.s-btn') : null;
+        if (!btn) return;
+        const r = btn.getBoundingClientRect();
+        btn.style.setProperty('--gx', `${Math.round(e.clientX - r.left)}px`);
+        btn.style.setProperty('--gy', `${Math.round(e.clientY - r.top)}px`);
+    }, { passive: true });
+}
+
+/* ------------------------------------------------------------------ */
+/* positioning                                                         */
+/* ------------------------------------------------------------------ */
+
+const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+
+/**
+ * Positions a fixed element next to an anchor.
+ * @param {HTMLElement} el        floating element
+ * @param {HTMLElement} anchorEl  reference element
+ * @param {object} options
+ *   placement: 'top' | 'bottom' | 'left' | 'right'
+ *   align:     'start' | 'center' | 'end'   (cross-axis alignment)
+ *   gap:       distance from the anchor, px
+ *   fit:       constrain max-height to the available space (dropdowns)
+ */
+export function position(el, anchorEl, options) {
     if (!el || !anchorEl) return;
+    const { placement = 'bottom', align = 'start', gap = 6, fit = false } = options ?? {};
 
     el.style.visibility = 'hidden';
     el.style.position = 'fixed';
     el.style.top = '0px';
     el.style.left = '0px';
-    el.style.maxHeight = '';
+    if (fit) el.style.maxHeight = '';
 
     const a = anchorEl.getBoundingClientRect();
-    const p = el.getBoundingClientRect();
+    let p = el.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const gap = 6;
-    const margin = 8;
+    const m = VIEWPORT_MARGIN;
 
-    const below = vh - a.bottom - gap - margin;
-    const above = a.top - gap - margin;
-    const flip = p.height > below && above > below;
-    const space = flip ? above : below;
+    const space = {
+        top: a.top - gap - m,
+        bottom: vh - a.bottom - gap - m,
+        left: a.left - gap - m,
+        right: vw - a.right - gap - m,
+    };
+    const need = (side) => (side === 'top' || side === 'bottom') ? p.height : p.width;
 
-    let top = flip ? a.top - gap - p.height : a.bottom + gap;
-
-    if (p.height > space) {
-        el.style.maxHeight = `${Math.floor(space)}px`;
-        top = flip ? margin : a.bottom + gap;
+    let side = placement;
+    if (need(side) > space[side]) {
+        const opposite = OPPOSITE[side];
+        if (space[opposite] > space[side]) side = opposite;
     }
 
-    const left = clamp(a.left, margin, Math.max(margin, vw - p.width - margin));
+    if (fit && (side === 'top' || side === 'bottom') && p.height > space[side]) {
+        el.style.maxHeight = `${Math.max(0, Math.floor(space[side]))}px`;
+        p = el.getBoundingClientRect();
+    }
+
+    const cross = (start, size, len) =>
+        align === 'center' ? start + size / 2 - len / 2
+            : align === 'end' ? start + size - len
+                : start;
+
+    let top, left;
+    switch (side) {
+        case 'top':
+            top = a.top - gap - p.height;
+            left = cross(a.left, a.width, p.width);
+            break;
+        case 'left':
+            left = a.left - gap - p.width;
+            top = cross(a.top, a.height, p.height);
+            break;
+        case 'right':
+            left = a.right + gap;
+            top = cross(a.top, a.height, p.height);
+            break;
+        default:
+            top = a.bottom + gap;
+            left = cross(a.left, a.width, p.width);
+            break;
+    }
+
+    left = clamp(left, m, Math.max(m, vw - p.width - m));
+    top = clamp(top, m, Math.max(m, vh - p.height - m));
 
     el.style.top = `${Math.round(top)}px`;
     el.style.left = `${Math.round(left)}px`;
+    el.dataset.place = side;
     el.style.visibility = 'visible';
 }
 
+/* ------------------------------------------------------------------ */
+/* dismiss: outside click, Escape, scroll / resize                     */
+/* ------------------------------------------------------------------ */
+
 export function registerDismiss(root, panel, dotnet) {
     const inside = (t) => root?.contains(t) || panel?.contains(t);
+    const dismiss = () => safeInvoke(dotnet, 'OnDismissAsync');
 
-    const onPointerDown = (e) => {
-        if (!inside(e.target)) dotnet.invokeMethodAsync('OnDismissAsync');
-    };
-    const onKeyDown = (e) => {
-        if (e.key === 'Escape') dotnet.invokeMethodAsync('OnDismissAsync');
-    };
+    const onPointerDown = (e) => { if (!inside(e.target)) dismiss(); };
+    const onKeyDown = (e) => { if (e.key === 'Escape') dismiss(); };
     const onReflow = (e) => {
-        if (e?.target && panel?.contains(e.target)) return;
-        dotnet.invokeMethodAsync('OnDismissAsync');
+        if (e?.target instanceof Node && panel?.contains(e.target)) return;
+        dismiss();
     };
 
     document.addEventListener('pointerdown', onPointerDown, true);
@@ -65,59 +154,111 @@ export function registerDismiss(root, panel, dotnet) {
     };
 }
 
+/* ------------------------------------------------------------------ */
+/* focus & scrolling                                                   */
+/* ------------------------------------------------------------------ */
+
 export function focusEl(el) {
-    el?.focus?.({preventScroll: true});
+    el?.focus?.({ preventScroll: true });
 }
 
+/** Scrolls the child marked data-sidx="{index}" into view. */
 export function scrollItemIntoView(container, index) {
-    const item = container?.querySelector(`[data-gidx="${index}"]`);
-    item?.scrollIntoView({block: 'nearest'});
+    container?.querySelector(`[data-sidx="${index}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
-export function setTheme(theme) {
-    const resolved = theme === 'auto'
-        ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-        : theme;
-    document.documentElement.setAttribute('data-solly-theme', resolved);
-    try {
-        localStorage.setItem(KEY, theme);
-    } catch {
-    }
-}
+const FOCUSABLE = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function getStoredTheme() {
-    try {
-        return localStorage.getItem(KEY);
-    } catch {
-        return null;
-    }
-}
+export function trapFocus(el, dotnet) {
+    if (!el) return noopHandle;
 
-export function autoGrow(el) {
-    if (!el) return null;
-    const resize = () => {
-        el.style.height = 'auto';
-        el.style.height = `${el.scrollHeight}px`;
+    const previous = document.activeElement;
+    const items = () => Array.from(el.querySelectorAll(FOCUSABLE)).filter(n => n.offsetParent !== null);
+
+    const onKey = (e) => {
+        if (e.key === 'Escape') {
+            safeInvoke(dotnet, 'OnEscapeAsync');
+            return;
+        }
+        if (e.key !== 'Tab') return;
+
+        const list = items();
+        if (list.length === 0) { e.preventDefault(); return; }
+
+        const first = list[0];
+        const last = list[list.length - 1];
+
+        if (!el.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+        } else if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
     };
-    resize();
-    el.addEventListener('input', resize);
-    return {dispose: () => el.removeEventListener('input', resize)};
+
+    el.addEventListener('keydown', onKey);
+    (items()[0] ?? el).focus({ preventScroll: true });
+
+    return {
+        dispose: () => {
+            el.removeEventListener('keydown', onKey);
+            try { previous?.focus?.({ preventScroll: true }); } catch { }
+        }
+    };
 }
 
-export function portal(el) {
-    if (!el || el.parentElement === document.body) return null;
+// nested overlays (modal over drawer) share one lock
+let scrollLocks = 0;
+let savedOverflow = '';
+let savedPadding = '';
+
+export function lockScroll() {
+    if (scrollLocks++ === 0) {
+        const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+        savedOverflow = document.body.style.overflow;
+        savedPadding = document.body.style.paddingRight;
+        document.body.style.overflow = 'hidden';
+        if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
+    }
+
+    let released = false;
+    return {
+        dispose: () => {
+            if (released) return;
+            released = true;
+            if (--scrollLocks === 0) {
+                document.body.style.overflow = savedOverflow;
+                document.body.style.paddingRight = savedPadding;
+            }
+        }
+    };
+}
+
+/* ------------------------------------------------------------------ */
+/* portal                                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Moves an element to <body> so it escapes clipping/stacking contexts.
+ * On dispose the element is put back (restore = true) or removed (restore = false,
+ * for content that Blazor is about to drop anyway).
+ */
+export function portal(el, restore = true) {
+    if (!el || el.parentElement === document.body) return noopHandle;
+
     const home = el.parentElement;
     const next = el.nextSibling;
     document.body.appendChild(el);
+
     return {
         dispose: () => {
             try {
-                if (home && home.isConnected) {
-                    if (next && next.parentElement === home) {
-                        home.insertBefore(el, next);
-                    } else {
-                        home.appendChild(el);
-                    }
+                if (restore && home?.isConnected) {
+                    home.insertBefore(el, next?.parentElement === home ? next : null);
                 } else {
                     el.remove();
                 }
@@ -128,177 +269,92 @@ export function portal(el) {
     };
 }
 
-export function trapFocus(el, dotnet) {
-    if (!el) return null;
+/* ------------------------------------------------------------------ */
+/* theme & palette                                                     */
+/* ------------------------------------------------------------------ */
 
-    const prev = document.activeElement;
-    const SEL = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const resolveTheme = (theme) => theme === 'auto' ? getSystemTheme() : theme;
 
-    const items = () => Array.from(el.querySelectorAll(SEL)).filter(n => n.offsetParent !== null);
-
-    const onKey = (e) => {
-        if (e.key === 'Escape') {
-            dotnet.invokeMethodAsync('OnEscapeAsync');
-            return;
-        }
-        if (e.key !== 'Tab') return;
-
-        const list = items();
-        if (list.length === 0) {
-            e.preventDefault();
-            return;
-        }
-
-        const first = list[0];
-        const last = list[list.length - 1];
-
-        if (e.shiftKey && document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-        } else if (!el.contains(document.activeElement)) {
-            e.preventDefault();
-            first.focus();
-        }
-    };
-
-    el.addEventListener('keydown', onKey);
-
-    const list = items();
-    (list[0] ?? el).focus({preventScroll: true});
-
-    return {
-        dispose: () => {
-            el.removeEventListener('keydown', onKey);
-            try {
-                prev?.focus?.({preventScroll: true});
-            } catch {
-            }
-        }
-    };
+export function getSystemTheme() {
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
-export function lockScroll() {
-    const w = window.innerWidth - document.documentElement.clientWidth;
-    const prevOverflow = document.body.style.overflow;
-    const prevPad = document.body.style.paddingRight;
-    document.body.style.overflow = 'hidden';
-    if (w > 0) document.body.style.paddingRight = `${w}px`;
-    return {
-        dispose: () => {
-            document.body.style.overflow = prevOverflow;
-            document.body.style.paddingRight = prevPad;
-        }
-    };
+/** Applies a theme ("dark" | "light" | "auto"); persists it when persist is true. */
+export function setTheme(theme, persist = true) {
+    document.documentElement.setAttribute('data-solly-theme', resolveTheme(theme));
+    if (!persist) return;
+    try { localStorage.setItem(THEME_KEY, theme); } catch { }
 }
 
-export function anchorTip(el, anchorEl, placement) {
-    if (!el || !anchorEl) return;
-
-    el.style.visibility = 'hidden';
-    el.style.position = 'fixed';
-    el.style.top = '0px';
-    el.style.left = '0px';
-
-    const a = anchorEl.getBoundingClientRect();
-    const p = el.getBoundingClientRect();
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const gap = 8;
-
-    const fits = {
-        top: a.top - gap - p.height > 0,
-        bottom: a.bottom + gap + p.height < vh,
-        left: a.left - gap - p.width > 0,
-        right: a.right + gap + p.width < vw,
-    };
-
-    let place = placement;
-    if (!fits[place]) {
-        const flip = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
-        if (fits[flip[place]]) place = flip[place];
-        else place = Object.keys(fits).find(k => fits[k]) || placement;
-    }
-
-    let top, left;
-    switch (place) {
-        case 'top':
-            top = a.top - gap - p.height;
-            left = a.left + a.width / 2 - p.width / 2;
-            break;
-        case 'bottom':
-            top = a.bottom + gap;
-            left = a.left + a.width / 2 - p.width / 2;
-            break;
-        case 'left':
-            top = a.top + a.height / 2 - p.height / 2;
-            left = a.left - gap - p.width;
-            break;
-        default:
-            top = a.top + a.height / 2 - p.height / 2;
-            left = a.right + gap;
-            break;
-    }
-
-    left = Math.max(8, Math.min(left, vw - p.width - 8));
-    top = Math.max(8, Math.min(top, vh - p.height - 8));
-
-    el.style.top = `${Math.round(top)}px`;
-    el.style.left = `${Math.round(left)}px`;
-    el.dataset.place = place;
-    el.style.visibility = 'visible';
+export function getStoredTheme() {
+    try { return localStorage.getItem(THEME_KEY); } catch { return null; }
 }
 
-export function setPalette(h, s, l) {
-    const r = document.documentElement;
-    r.style.setProperty('--s-h', String(h));
-    r.style.setProperty('--s-s', s + '%');
-    r.style.setProperty('--s-l', l + '%');
-    try {
-        localStorage.setItem('solly-palette', JSON.stringify([h, s, l]));
-    } catch {
-    }
+export function setPalette(h, s, l, persist = true) {
+    const root = document.documentElement.style;
+    root.setProperty('--s-h', String(h));
+    root.setProperty('--s-s', `${s}%`);
+    root.setProperty('--s-l', `${l}%`);
+    if (!persist) return;
+    try { localStorage.setItem(PALETTE_KEY, JSON.stringify([h, s, l])); } catch { }
 }
 
 export function getStoredPalette() {
     try {
-        const raw = localStorage.getItem('solly-palette');
-        return raw ? JSON.parse(raw) : null;
+        const raw = localStorage.getItem(PALETTE_KEY);
+        const value = raw ? JSON.parse(raw) : null;
+        return Array.isArray(value) && value.length === 3 ? value : null;
     } catch {
         return null;
     }
 }
 
+/* ------------------------------------------------------------------ */
+/* behaviours                                                          */
+/* ------------------------------------------------------------------ */
+
+export function autoGrow(el) {
+    if (!el) return noopHandle;
+    const resize = () => {
+        el.style.height = 'auto';
+        el.style.height = `${el.scrollHeight}px`;
+    };
+    resize();
+    el.addEventListener('input', resize);
+    return { dispose: () => el.removeEventListener('input', resize) };
+}
+
+/** combo: e.g. "mod+k" — mod is Ctrl on Windows/Linux and Cmd on macOS. */
 export function registerHotkey(dotnet, combo) {
-    const parts = combo.toLowerCase().split('+');
-    const needMod = parts.includes('mod');
+    const parts = combo.toLowerCase().split('+').map(p => p.trim());
     const key = parts[parts.length - 1];
+    const needMod = parts.includes('mod') || parts.includes('ctrl') || parts.includes('meta');
+    const needShift = parts.includes('shift');
+    const needAlt = parts.includes('alt');
 
     const handler = (e) => {
-        const mod = e.metaKey || e.ctrlKey;
-        if (needMod && !mod) return;
-        if (e.key.toLowerCase() !== key) return;
+        if (needMod !== (e.metaKey || e.ctrlKey)) return;
+        if (needShift !== e.shiftKey) return;
+        if (needAlt !== e.altKey) return;
+        if (e.key?.toLowerCase() !== key) return;
         e.preventDefault();
-        dotnet.invokeMethodAsync('OnHotkeyAsync');
+        safeInvoke(dotnet, 'OnHotkeyAsync');
     };
 
     document.addEventListener('keydown', handler);
-    return {
-        dispose: () => document.removeEventListener('keydown', handler)
-    };
+    return { dispose: () => document.removeEventListener('keydown', handler) };
 }
 
+/** Reports normalized pointer coordinates (0..1) over a 2D field while dragging. */
 export function colorField(el, dotnet) {
+    if (!el) return noopHandle;
     let dragging = false;
 
     const report = (e) => {
         const r = el.getBoundingClientRect();
-        let x = (e.clientX - r.left) / r.width;
-        let y = (e.clientY - r.top) / r.height;
-        x = Math.max(0, Math.min(1, x));
-        y = Math.max(0, Math.min(1, y));
-        dotnet.invokeMethodAsync('OnPickAsync', x, y);
+        const x = clamp((e.clientX - r.left) / r.width, 0, 1);
+        const y = clamp((e.clientY - r.top) / r.height, 0, 1);
+        safeInvoke(dotnet, 'OnPickAsync', x, y);
     };
 
     const down = (e) => { dragging = true; report(e); e.preventDefault(); };
@@ -318,18 +374,14 @@ export function colorField(el, dotnet) {
     };
 }
 
-export function portalRemove(el) {
-    if (!el || el.parentElement === document.body) return null;
-    document.body.appendChild(el);
-    return {
-        dispose: () => {
-            try { el.remove(); } catch { }
-        }
-    };
-}
-
-export function splitter(handleEl, containerEl, dotnet, vertical) {
+/**
+ * Drag-to-resize. While dragging the first pane is resized directly in the DOM
+ * (no .NET round-trip per frame); .NET is notified once on release.
+ */
+export function splitter(handleEl, containerEl, paneEl, dotnet, vertical, min, max) {
+    if (!handleEl || !containerEl || !paneEl) return noopHandle;
     let dragging = false;
+    let size = 0;
 
     const onDown = (e) => {
         dragging = true;
@@ -341,8 +393,8 @@ export function splitter(handleEl, containerEl, dotnet, vertical) {
     const onMove = (e) => {
         if (!dragging) return;
         const r = containerEl.getBoundingClientRect();
-        const size = vertical ? (e.clientY - r.top) : (e.clientX - r.left);
-        dotnet.invokeMethodAsync('OnDragAsync', size);
+        size = clamp(vertical ? e.clientY - r.top : e.clientX - r.left, min, max);
+        paneEl.style[vertical ? 'height' : 'width'] = `${size}px`;
     };
 
     const onUp = () => {
@@ -350,7 +402,7 @@ export function splitter(handleEl, containerEl, dotnet, vertical) {
         dragging = false;
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
-        dotnet.invokeMethodAsync('OnDragEndAsync');
+        safeInvoke(dotnet, 'OnResizedAsync', size);
     };
 
     handleEl.addEventListener('pointerdown', onDown);
@@ -368,7 +420,9 @@ export function splitter(handleEl, containerEl, dotnet, vertical) {
     };
 }
 
-export function swipe(el, dotnet) {
+/** Horizontal swipe detection; reports "left" or "right". */
+export function swipe(el, dotnet, threshold = 50) {
+    if (!el) return noopHandle;
     let startX = 0, startY = 0, tracking = false;
 
     const down = (e) => { startX = e.clientX; startY = e.clientY; tracking = true; };
@@ -377,8 +431,8 @@ export function swipe(el, dotnet) {
         tracking = false;
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
-            dotnet.invokeMethodAsync('OnSwipeAsync', dx < 0 ? 'left' : 'right');
+        if (Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy)) {
+            safeInvoke(dotnet, 'OnSwipeAsync', dx < 0 ? 'left' : 'right');
         }
     };
 

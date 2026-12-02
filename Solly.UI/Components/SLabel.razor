@@ -1,8 +1,11 @@
 ﻿@inherits SComponentBase
 
-<label class="@Cls("s-label")" style="@Style" for="@For" @attributes="Attributes">
+<label class="@RootClass("s-label")" style="@Style" for="@For" @attributes="Attributes">
     @ChildContent
-    @if (Required) { <span class="s-req" aria-hidden="true">*</span> }
+    @if (Required)
+    {
+        <span class="s-req" aria-hidden="true">*</span>
+    }
 </label>
 
 @code {

@@ -1,50 +1,54 @@
 @typeparam TItem
 @implements IDisposable
 
+@* Renders nothing itself — STable reads the column definition. *@
+
 @code {
     [CascadingParameter] private STable<TItem>? Parent { get; set; }
 
-    /// <summary>Stable key. Used for sort state and as the server-side sort field.</summary>
+    /// <summary>Stable key: identifies the sort state and is sent as <c>STableRequest.SortColumn</c>.</summary>
     [Parameter] public string? Name { get; set; }
 
     [Parameter] public string? Title { get; set; }
     [Parameter] public RenderFragment? HeaderContent { get; set; }
 
-    /// <summary>Cell renderer. Falls back to Value(item).</summary>
+    /// <summary>Cell template. Falls back to the text of <see cref="Value"/>.</summary>
     [Parameter] public RenderFragment<TItem>? ChildContent { get; set; }
 
-    /// <summary>Plain text accessor. Used for display, client sort and search.</summary>
+    /// <summary>Cell value accessor, used for display, client-side sorting and search.</summary>
     [Parameter] public Func<TItem, object?>? Value { get; set; }
 
-    /// <summary>Overrides Value for sorting only.</summary>
+    /// <summary>Overrides <see cref="Value"/> for sorting only.</summary>
     [Parameter] public Func<TItem, object?>? SortBy { get; set; }
 
     [Parameter] public bool Sortable { get; set; }
     [Parameter] public bool Searchable { get; set; } = true;
     [Parameter] public SAlign Align { get; set; } = SAlign.Start;
     [Parameter] public string? Width { get; set; }
+
+    /// <summary>Format string for <see cref="IFormattable"/> values, e.g. "N2" or "d".</summary>
     [Parameter] public string? Format { get; set; }
 
-    /// <summary>Hide below this viewport width. e.g. "40rem".</summary>
+    /// <summary>Hide the column below this viewport width, e.g. "40rem".</summary>
     [Parameter] public string? HideBelow { get; set; }
 
-    internal string Key => Name ?? Title ?? Guid.NewGuid().ToString("N")[..6];
+    private readonly string _fallbackKey = SComponentBase.NewId();
+
+    internal string Key => Name ?? Title ?? _fallbackKey;
 
     internal Func<TItem, object?>? Sorter => SortBy ?? Value;
 
-    internal string TextOf(TItem item)
+    internal string TextOf(TItem item) => Value?.Invoke(item) switch
     {
-        var v = Value?.Invoke(item);
-        if (v is null) return "";
-        return Format is not null && v is IFormattable f
-            ? f.ToString(Format, CultureInfo.CurrentCulture)
-            : v.ToString() ?? "";
-    }
+        null => "",
+        IFormattable f when Format is not null => f.ToString(Format, CultureInfo.CurrentCulture),
+        var v => v.ToString() ?? ""
+    };
 
     protected override void OnInitialized()
     {
         if (Parent is null)
-            throw new InvalidOperationException($"{nameof(SColumn<TItem>)} must be nested inside {nameof(STable<TItem>)}.");
+            throw new InvalidOperationException($"{nameof(SColumn<TItem>)} must be placed inside {nameof(STable<TItem>)}.");
         Parent.AddColumn(this);
     }
 

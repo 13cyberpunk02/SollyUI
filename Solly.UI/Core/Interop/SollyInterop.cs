@@ -1,238 +1,184 @@
 ﻿using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 
 namespace Solly.UI.Core.Interop;
 
-public sealed class SollyInterop(IJSRuntime js) : IAsyncDisposable, IDisposable
+/// <summary>
+/// Typed access to <c>solly.js</c>. Scoped service; the module is imported lazily on first use.
+/// </summary>
+/// <remarks>
+/// All calls are failure-tolerant: a disconnected circuit, a disposed runtime, cancellation or
+/// prerendering never throw into components. Genuine JS errors are logged as warnings and the call
+/// returns its default (no-op / null handle).
+/// </remarks>
+public sealed class SollyInterop : IAsyncDisposable
 {
-    private readonly Lazy<Task<IJSObjectReference>> _module = new(() => js.InvokeAsync<IJSObjectReference>(
-        "import", "./_content/SollyUI/solly.js").AsTask());
+    /// <summary>Path of the ES module, relative to the app base.</summary>
+    public const string ModulePath = "./_content/SollyUI/solly.js";
 
-    private Task<IJSObjectReference> Module => _module.Value;
+    private readonly IJSRuntime _js;
+    private readonly ILogger _logger;
+    private Task<IJSObjectReference>? _module;
 
-    /// <summary>Positions a popover under an anchor, flipping up if needed.</summary>
-    public async ValueTask AnchorAsync(ElementReference popover, ElementReference anchor)
+    public SollyInterop(IJSRuntime js, ILogger<SollyInterop>? logger = null)
     {
-        var m = await Module;
-        await m.InvokeVoidAsync("anchor", popover, anchor);
+        _js = js;
+        _logger = logger ?? NullLogger<SollyInterop>.Instance;
     }
 
-    /// <summary>Registers outside-click/Escape handling. Returns a disposable handle.</summary>
-    public async ValueTask<IJSObjectReference> RegisterDismissAsync<T>(
-        ElementReference root, ElementReference panel, DotNetObjectReference<T> target) where T : class
+    private Task<IJSObjectReference> Module =>
+        _module ??= _js.InvokeAsync<IJSObjectReference>("import", ModulePath).AsTask();
+
+    // ---------------------------------------------------------------- general
+
+    /// <summary>Loads the module and installs document-level behaviour (button glow). Idempotent.</summary>
+    public ValueTask InitAsync()
     {
-        var m = await Module;
-        return await m.InvokeAsync<IJSObjectReference>("registerDismiss", root, panel, target);
+        if (_initRequested) return ValueTask.CompletedTask;
+        _initRequested = true;
+        return InvokeVoidAsync("init");
     }
 
-    public async ValueTask FocusAsync(ElementReference el)
+    private bool _initRequested;
+
+    public ValueTask FocusAsync(ElementReference element) => InvokeVoidAsync("focusEl", element);
+
+    /// <summary>Scrolls the child of <paramref name="container"/> marked <c>data-sidx="{index}"</c> into view.</summary>
+    public ValueTask ScrollItemIntoViewAsync(ElementReference container, int index) =>
+        InvokeVoidAsync("scrollItemIntoView", container, index);
+
+    // ---------------------------------------------------------------- floating elements
+
+    /// <summary>Positions a fixed element next to an anchor, flipping to the opposite side if it doesn't fit.</summary>
+    /// <remarks><c>fitHeight</c> constrains max-height to the available space (dropdown lists).</remarks>
+    public ValueTask PositionAsync(ElementReference element, ElementReference anchor,
+        SPlacement placement = SPlacement.Bottom, SAlign align = SAlign.Start, int gap = 6, bool fitHeight = false) =>
+        InvokeVoidAsync("position", element, anchor, new PositionOptions(placement.ToJs(), align.ToJs(), gap, fitHeight));
+
+    /// <summary>Moves an element to &lt;body&gt;. Disposing puts it back (or removes it when <paramref name="restore"/> is false).</summary>
+    public ValueTask<JsHandle?> PortalAsync(ElementReference element, bool restore = true) =>
+        InvokeHandleAsync("portal", element, restore);
+
+    /// <summary>Calls <c>OnDismissAsync</c> on outside pointer-down, Escape, scroll or resize.</summary>
+    public ValueTask<JsHandle?> RegisterDismissAsync<T>(ElementReference root, ElementReference panel,
+        DotNetObjectReference<T> target) where T : class =>
+        InvokeHandleAsync("registerDismiss", root, panel, target);
+
+    /// <summary>Keeps Tab focus inside <paramref name="element"/>; calls <c>OnEscapeAsync</c> on Escape.</summary>
+    public ValueTask<JsHandle?> TrapFocusAsync<T>(ElementReference element, DotNetObjectReference<T> target)
+        where T : class =>
+        InvokeHandleAsync("trapFocus", element, target);
+
+    /// <summary>Locks page scrolling. Nested locks are reference-counted.</summary>
+    public ValueTask<JsHandle?> LockScrollAsync() => InvokeHandleAsync("lockScroll");
+
+    // ---------------------------------------------------------------- behaviours
+
+    public ValueTask<JsHandle?> AutoGrowAsync(ElementReference textarea) => InvokeHandleAsync("autoGrow", textarea);
+
+    /// <summary>Calls <c>OnHotkeyAsync</c> when the combo (e.g. "mod+k") is pressed.</summary>
+    public ValueTask<JsHandle?> RegisterHotkeyAsync<T>(DotNetObjectReference<T> target, string combo)
+        where T : class =>
+        InvokeHandleAsync("registerHotkey", target, combo);
+
+    /// <summary>Calls <c>OnPickAsync(x, y)</c> with normalized coordinates while dragging over the field.</summary>
+    public ValueTask<JsHandle?> ColorFieldAsync<T>(ElementReference field, DotNetObjectReference<T> target)
+        where T : class =>
+        InvokeHandleAsync("colorField", field, target);
+
+    /// <summary>Drag-resizes <paramref name="pane"/>; calls <c>OnResizedAsync(size)</c> on release.</summary>
+    public ValueTask<JsHandle?> SplitterAsync<T>(ElementReference handle, ElementReference container,
+        ElementReference pane, DotNetObjectReference<T> target, bool vertical, double min, double max)
+        where T : class =>
+        InvokeHandleAsync("splitter", handle, container, pane, target, vertical, min, max);
+
+    /// <summary>Calls <c>OnSwipeAsync("left" | "right")</c> on horizontal swipes.</summary>
+    public ValueTask<JsHandle?> SwipeAsync<T>(ElementReference element, DotNetObjectReference<T> target)
+        where T : class =>
+        InvokeHandleAsync("swipe", element, target);
+
+    // ---------------------------------------------------------------- theme
+
+    public ValueTask SetThemeAsync(STheme theme, bool persist = true) =>
+        InvokeVoidAsync("setTheme", theme.ToJs(), persist);
+
+    public async ValueTask<STheme?> GetStoredThemeAsync() =>
+        SThemeExtensions.ParseTheme(await InvokeAsync<string>("getStoredTheme"));
+
+    /// <summary>The OS colour-scheme preference; dark when it can't be determined.</summary>
+    public async ValueTask<STheme> GetSystemThemeAsync() =>
+        await InvokeAsync<string>("getSystemTheme") == "light" ? STheme.Light : STheme.Dark;
+
+    public ValueTask SetPaletteAsync(int h, int s, int l, bool persist = true) =>
+        InvokeVoidAsync("setPalette", h, s, l, persist);
+
+    public async ValueTask<(int H, int S, int L)?> GetStoredPaletteAsync() =>
+        await InvokeAsync<int[]>("getStoredPalette") is [var h, var s, var l] ? (h, s, l) : null;
+
+    // ---------------------------------------------------------------- plumbing
+
+    private async ValueTask InvokeVoidAsync(string identifier, params object?[] args)
     {
-        var m = await Module;
-        await m.InvokeVoidAsync("focusEl", el);
+        try
+        {
+            var module = await Module;
+            await module.InvokeVoidAsync(identifier, args);
+        }
+        catch (Exception ex) when (IsIgnorable(ex))
+        {
+        }
+        catch (JSException ex)
+        {
+            _logger.LogWarning(ex, "solly.js: '{Function}' failed", identifier);
+        }
     }
 
-    public async ValueTask ScrollIntoViewAsync(ElementReference container, int index)
+    private async ValueTask<T?> InvokeAsync<T>(string identifier, params object?[] args)
     {
-        var m = await Module;
-        await m.InvokeVoidAsync("scrollItemIntoView", container, index);
+        try
+        {
+            var module = await Module;
+            return await module.InvokeAsync<T?>(identifier, args);
+        }
+        catch (Exception ex) when (IsIgnorable(ex))
+        {
+            return default;
+        }
+        catch (JSException ex)
+        {
+            _logger.LogWarning(ex, "solly.js: '{Function}' failed", identifier);
+            return default;
+        }
     }
 
-    public async ValueTask SetThemeAsync(string theme)
+    private async ValueTask<JsHandle?> InvokeHandleAsync(string identifier, params object?[] args)
     {
-        var m = await Module;
-        await m.InvokeVoidAsync("setTheme", theme);
+        var reference = await InvokeAsync<IJSObjectReference>(identifier, args);
+        return reference is null ? null : new JsHandle(reference);
     }
+
+    /// <summary>
+    /// Failures that are expected during normal operation: the circuit went away, the runtime was
+    /// disposed, the call was cancelled, or JS interop isn't available yet (prerendering).
+    /// </summary>
+    internal static bool IsIgnorable(Exception ex) =>
+        ex is JSDisconnectedException or ObjectDisposedException or OperationCanceledException
+            or InvalidOperationException;
 
     public async ValueTask DisposeAsync()
     {
-        if (!_module.IsValueCreated) return;
+        if (_module is null) return;
         try
         {
-            var m = await _module.Value;
-            await m.DisposeAsync();
+            var module = await _module;
+            await module.DisposeAsync();
         }
-        catch (JSDisconnectedException) { }
-        catch (ObjectDisposedException) { }
-        catch (TaskCanceledException) { }
-    }
-    
-    /// <summary>Reads the persisted theme ("dark" | "light" | "auto"), or null.</summary>
-    public async ValueTask<string?> GetStoredThemeAsync()
-    {
-        try
+        catch (Exception ex) when (IsIgnorable(ex) || ex is JSException)
         {
-            var m = await Module;
-            return await m.InvokeAsync<string?>("getStoredTheme");
         }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-        catch (TaskCanceledException) { return null; }
     }
 
-    /// <summary>Resolves the OS colour-scheme preference: "dark" | "light".</summary>
-    public async ValueTask<string> GetSystemThemeAsync()
-    {
-        var m = await Module;
-        return await m.InvokeAsync<string>("getSystemTheme");
-    }
-    
-    public async ValueTask<IJSObjectReference?> AutoGrowAsync(ElementReference el)
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("autoGrow", el);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-    }
-    
-    public async ValueTask<IJSObjectReference?> PortalAsync(ElementReference el)
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("portal", el);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-        catch (JSException) { return null; }
-    }
-    
-    public async ValueTask<IJSObjectReference?> PortalRemoveAsync(ElementReference el)
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("portalRemove", el);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-        catch (JSException) { return null; }
-    }
-    
-    public async ValueTask<IJSObjectReference?> TrapFocusAsync<T>(
-        ElementReference el, DotNetObjectReference<T> target) where T : class
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("trapFocus", el, target);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-    }
-
-    public async ValueTask<IJSObjectReference?> LockScrollAsync()
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("lockScroll");
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-    }
-    
-    public async ValueTask AnchorTipAsync(ElementReference tip, ElementReference anchor, string placement)
-    {
-        try
-        {
-            var m = await Module;
-            await m.InvokeVoidAsync("anchorTip", tip, anchor, placement);
-        }
-        catch (JSDisconnectedException) { }
-        catch (ObjectDisposedException) { }
-    }
-    
-    public async ValueTask SetPaletteAsync(int h, int s, int l)
-    {
-        try
-        {
-            var m = await Module;
-            await m.InvokeVoidAsync("setPalette", h, s, l);
-        }
-        catch (JSDisconnectedException) { }
-        catch (ObjectDisposedException) { }
-    }
-
-    public async ValueTask<int[]?> GetStoredPaletteAsync()
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<int[]?>("getStoredPalette");
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-    }
-    
-    public async ValueTask<IJSObjectReference?> RegisterHotkeyAsync<T>(
-        DotNetObjectReference<T> target, string combo) where T : class
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("registerHotkey", target, combo);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-        catch (JSException) { return null; }
-    }
-    
-    public async ValueTask ScrollItemIntoViewAsync(ElementReference container, int index)
-    {
-        try
-        {
-            var m = await Module;
-            await m.InvokeVoidAsync("scrollItemIntoView", container, index);
-        }
-        catch (JSDisconnectedException) { }
-        catch (ObjectDisposedException) { }
-        catch (JSException) { }
-    }
-    
-    public async ValueTask<IJSObjectReference?> ColorFieldAsync<T>(
-        ElementReference el, DotNetObjectReference<T> target) where T : class
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("colorField", el, target);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-        catch (JSException) { return null; }
-    }
-    
-    public async ValueTask<IJSObjectReference?> SplitterAsync<T>(
-        ElementReference handle, ElementReference container,
-        DotNetObjectReference<T> target, bool vertical) where T : class
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("splitter", handle, container, target, vertical);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-        catch (JSException) { return null; }
-    }
-    
-    public async ValueTask<IJSObjectReference?> SwipeAsync<T>(
-        ElementReference el, DotNetObjectReference<T> target) where T : class
-    {
-        try
-        {
-            var m = await Module;
-            return await m.InvokeAsync<IJSObjectReference>("swipe", el, target);
-        }
-        catch (JSDisconnectedException) { return null; }
-        catch (ObjectDisposedException) { return null; }
-        catch (JSException) { return null; }
-    }
-    
-    public void Dispose()
-    {
-    }
+    private sealed record PositionOptions(string Placement, string Align, int Gap, bool Fit);
 }

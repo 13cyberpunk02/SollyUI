@@ -1,12 +1,14 @@
 ﻿@typeparam TValue
+@inherits SComponentBase
 
-<label class="s-radio @(IsDisabled ? "s-disabled" : null)">
+<label class="@RootClass("s-radio", IsDisabled ? "s-disabled" : null)" style="@Style">
     <input type="radio"
            class="s-radio-native"
            name="@Group?.Name"
-           checked="@Selected"
+           checked="@IsSelected"
            disabled="@IsDisabled"
-           @onchange="OnChangeAsync" />
+           @onchange="OnChangeAsync"
+           @attributes="Attributes" />
 
     <span class="s-radio-dot s-glass"></span>
 
@@ -23,19 +25,24 @@
 </label>
 
 @code {
-    [CascadingParameter] public SRadioGroup<TValue>? Group { get; set; }
+    [CascadingParameter] private SRadioGroup<TValue>? Group { get; set; }
 
     [Parameter, EditorRequired] public TValue Value { get; set; } = default!;
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public string? Label { get; set; }
     [Parameter] public bool Disabled { get; set; }
 
-    private bool Selected => Group?.IsSelected(Value) == true;
-    private bool IsDisabled => Disabled || Group?.GroupDisabled == true;
+    private bool IsSelected => Group?.IsSelected(Value) == true;
+    private bool IsDisabled => Disabled || Group?.IsDisabled == true;
+
+    protected override void OnInitialized()
+    {
+        if (Group is null)
+            throw new InvalidOperationException($"{nameof(SRadio<TValue>)} must be placed inside {nameof(SRadioGroup<TValue>)} with the same TValue.");
+    }
 
     private async Task OnChangeAsync(ChangeEventArgs e)
     {
-        if (Group is null) return;
-        await Group.SelectAsync(Value);
+        if (Group is not null && !IsDisabled) await Group.SelectAsync(Value);
     }
 }

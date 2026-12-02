@@ -1,14 +1,13 @@
 ﻿@inherits SComponentBase
 
-<div class="@Cls("s-timeline", Reverse ? "s-timeline-reverse" : null)" style="@Style" @attributes="Attributes">
-    <CascadingValue Value="this" IsFixed="true">
-        @ChildContent
-    </CascadingValue>
+<div class="@RootClass("s-timeline", Reverse ? "s-timeline-reverse" : null)" style="@Style" @attributes="Attributes">
+    @ChildContent
 </div>
 
 @code {
+    /// <summary><see cref="STimelineItem"/> elements.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Newest-first ordering (visual only; you control item order).</summary>
+    /// <summary>Newest-first styling (visual only; you control the item order).</summary>
     [Parameter] public bool Reverse { get; set; }
 }

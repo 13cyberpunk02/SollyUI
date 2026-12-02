@@ -1,11 +1,12 @@
 ﻿@inherits SComponentBase
+@inject SollyInterop Interop
 
 <button type="@Type"
-        class="@Cls("s-btn", "s-glass", Variant.ToCssClass())"
-        style="@(RippleStyle + Style)"
+        class="@RootClass("s-btn", "s-glass", Variant.ToCssClass())"
+        style="@Style"
         disabled="@(Disabled || _busy)"
+        aria-busy="@(_busy ? "true" : null)"
         @onclick="HandleClickAsync"
-        @onpointermove="OnPointerMove"
         @attributes="Attributes">
     @if (_busy)
     {
@@ -27,30 +28,33 @@
     [Parameter] public int IconSize { get; set; } = 18;
     [Parameter] public SVariant Variant { get; set; } = SVariant.Default;
     [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>HTML button type: "button", "submit" or "reset".</summary>
     [Parameter] public string Type { get; set; } = "button";
+
+    /// <summary>While an async handler runs, the button shows a spinner and ignores clicks.</summary>
     [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
 
     private bool _busy;
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // installs the shared pointer-glow listener once per circuit
+        if (firstRender) await Interop.InitAsync();
+    }
+
     private async Task HandleClickAsync(MouseEventArgs e)
     {
-        if (_busy || Disabled) return;
-        if (!OnClick.HasDelegate) return;
+        if (_busy || Disabled || !OnClick.HasDelegate) return;
 
         _busy = true;
-        try { await OnClick.InvokeAsync(e); }
-        finally { _busy = false; }
+        try
+        {
+            await OnClick.InvokeAsync(e);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
-    
-    private void OnPointerMove(PointerEventArgs e)
-    {
-        _x = e.OffsetX;
-        _y = e.OffsetY;
-    }
-
-    private double _x, _y;
-
-    private string RippleStyle =>
-        $"--gx:{_x.ToString(System.Globalization.CultureInfo.InvariantCulture)}px;" +
-        $"--gy:{_y.ToString(System.Globalization.CultureInfo.InvariantCulture)}px;";
 }

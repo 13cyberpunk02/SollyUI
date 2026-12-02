@@ -1,22 +1,16 @@
 @inherits SComponentBase
 
-<div class="@Cls("s-sidebar")" style="@Style" @attributes="Attributes">
+<div class="@RootClass("s-sidebar")" style="@Style" @attributes="Attributes">
     @if (BrandContent is not null)
     {
-        <div class="s-sidebar-brand">
-            @BrandContent
-        </div>
+        <div class="s-sidebar-brand">@BrandContent</div>
     }
 
-    <nav class="s-sidebar-nav">
-        @ChildContent
-    </nav>
+    <nav class="s-sidebar-nav">@ChildContent</nav>
 
     @if (FooterContent is not null)
     {
-        <div class="s-sidebar-foot">
-            @FooterContent
-        </div>
+        <div class="s-sidebar-foot">@FooterContent</div>
     }
 </div>
 

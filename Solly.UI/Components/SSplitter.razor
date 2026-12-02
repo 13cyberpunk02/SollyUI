@@ -2,18 +2,24 @@
 @implements IAsyncDisposable
 @inject SollyInterop Interop
 
-<div class="@Cls("s-split", OrientationClass)"
-     @ref="_container"
-     style="@ContainerStyle">
+<div @ref="_container"
+     class="@RootClass("s-split", Vertical ? "s-split-vertical" : "s-split-horizontal")"
+     style="@Style"
+     @attributes="Attributes">
 
-    <div class="s-split-pane s-split-first" style="@FirstPaneStyle">
+    <div @ref="_first" class="s-split-pane s-split-first" style="@($"{(Vertical ? "height" : "width")}:{Css.Num(_size)}px")">
         @First
     </div>
 
-    <div class="s-split-handle"
-         @ref="_handle"
+    <div @ref="_handle"
+         class="s-split-handle"
          role="separator"
-         aria-orientation="@(Orientation == SSplitOrientation.Vertical ? "horizontal" : "vertical")">
+         tabindex="0"
+         aria-orientation="@(Vertical ? "horizontal" : "vertical")"
+         aria-valuenow="@((int)_size)"
+         aria-valuemin="@((int)MinSize)"
+         aria-valuemax="@((int)MaxSize)"
+         @onkeydown="OnKeyDownAsync">
         <span class="s-split-grip"></span>
     </div>
 
@@ -28,74 +34,67 @@
 
     [Parameter] public SSplitOrientation Orientation { get; set; } = SSplitOrientation.Horizontal;
 
-    /// <summary>Initial size of the first pane, in pixels.</summary>
-    [Parameter] public double InitialSize { get; set; } = 280;
+    /// <summary>Size of the first pane in px. Supports <c>@bind-Size</c>.</summary>
+    [Parameter] public double Size { get; set; } = 280;
+    [Parameter] public EventCallback<double> SizeChanged { get; set; }
 
     [Parameter] public double MinSize { get; set; } = 120;
     [Parameter] public double MaxSize { get; set; } = 640;
 
-    [Parameter] public EventCallback<double> SizeChanged { get; set; }
+    /// <summary>Keyboard resize step, px (arrow keys on the handle).</summary>
+    [Parameter] public double KeyboardStep { get; set; } = 16;
 
     private ElementReference _container;
+    private ElementReference _first;
     private ElementReference _handle;
     private DotNetObjectReference<SSplitter>? _self;
-    private IJSObjectReference? _handle_ref;
+    private JsHandle? _drag;
 
     private double _size;
-    private bool _init;
+    private double? _lastSizeParam;
 
-    private string OrientationClass =>
-        Orientation == SSplitOrientation.Vertical ? "s-split-vertical" : "s-split-horizontal";
+    private bool Vertical => Orientation == SSplitOrientation.Vertical;
 
-    private string ContainerStyle => Style ?? "";
-
-    private string FirstPaneStyle
+    protected override void OnParametersSet()
     {
-        get
-        {
-            var inv = CultureInfo.InvariantCulture;
-            var px = _size.ToString("0.##", inv);
-            return Orientation == SSplitOrientation.Vertical
-                ? $"height:{px}px;"
-                : $"width:{px}px;";
-        }
+        if (_lastSizeParam == Size) return;
+        _lastSizeParam = Size;
+        _size = Math.Clamp(Size, MinSize, MaxSize);
     }
 
-    protected override void OnInitialized()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_init) { _size = InitialSize; _init = true; }
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        _drag = await Interop.SplitterAsync(_handle, _container, _first, _self, Vertical, MinSize, MaxSize);
     }
 
-    protected override async Task OnAfterRenderAsync(bool first)
-    {
-        if (first)
-        {
-            _self = DotNetObjectReference.Create(this);
-            _handle_ref = await Interop.SplitterAsync(
-                _handle, _container, _self,
-                Orientation == SSplitOrientation.Vertical);
-        }
-    }
-
+    /// <summary>Called once when a drag ends; the pane was resized in the DOM while dragging.</summary>
     [JSInvokable]
-    public async Task OnDragAsync(double size)
+    public Task OnResizedAsync(double size) => SetSizeAsync(size);
+
+    private Task OnKeyDownAsync(KeyboardEventArgs e) => e.Key switch
     {
-        _size = Math.Clamp(size, MinSize, MaxSize);
+        "ArrowLeft" or "ArrowUp"    => SetSizeAsync(_size - KeyboardStep),
+        "ArrowRight" or "ArrowDown" => SetSizeAsync(_size + KeyboardStep),
+        "Home"                      => SetSizeAsync(MinSize),
+        "End"                       => SetSizeAsync(MaxSize),
+        _                           => Task.CompletedTask
+    };
+
+    private async Task SetSizeAsync(double size)
+    {
+        size = Math.Clamp(size, MinSize, MaxSize);
+        if (Math.Abs(size - _size) < 0.5) return;
+        _size = size;
         await SizeChanged.InvokeAsync(_size);
         StateHasChanged();
     }
 
-    [JSInvokable]
-    public Task OnDragEndAsync() => Task.CompletedTask;
-
     public async ValueTask DisposeAsync()
     {
-        try { if (_handle_ref is not null) { await _handle_ref.InvokeVoidAsync("dispose"); await _handle_ref.DisposeAsync(); } }
-        catch
-        {
-            // ignored
-        }
-
+        await _drag.ReleaseAsync();
+        _drag = null;
         _self?.Dispose();
     }
 }

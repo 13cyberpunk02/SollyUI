@@ -1,9 +1,8 @@
-<div class="s-ambient">
+@inherits SComponentBase
+
+@* Decorative animated background orbs. Place once, at the top of the layout. *@
+<div class="@RootClass("s-ambient")" style="@Style" aria-hidden="true" @attributes="Attributes">
     <div class="s-orb s-orb-1"></div>
     <div class="s-orb s-orb-2"></div>
     <div class="s-orb s-orb-3"></div>
 </div>
-
-@code {
-    
-}

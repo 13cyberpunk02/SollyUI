@@ -6,9 +6,9 @@
     @ChildContent
 </CascadingValue>
 
-<div class="@Cls("s-table-root")" style="@Style" @attributes="Attributes">
+<div class="@RootClass("s-table-root")" style="@Style" @attributes="Attributes">
 
-    @if (Searchable || ToolbarContent is not null)
+    @if (Searchable || ToolbarContent is not null || (Selectable && _selected.Count > 0))
     {
         <div class="s-table-toolbar">
             @if (Searchable)
@@ -16,14 +16,14 @@
                 <div class="s-table-search">
                     <SIcon Name="@SIcons.Search" Size="15" Class="s-table-search-icon" />
                     <input class="s-table-search-input"
-                           type="text"
+                           type="search"
                            placeholder="@SearchPlaceholder"
+                           aria-label="@SearchPlaceholder"
                            value="@_search"
                            @oninput="OnSearchAsync" />
                     @if (!string.IsNullOrEmpty(_search))
                     {
-                        <button type="button" class="s-table-search-clear" aria-label="Clear"
-                                @onclick="ClearSearchAsync">
+                        <button type="button" class="s-table-search-clear" aria-label="@ClearLabel" @onclick="ClearSearchAsync">
                             <SIcon Name="@SIcons.X" Size="13" />
                         </button>
                     }
@@ -32,58 +32,49 @@
 
             @if (Selectable && _selected.Count > 0)
             {
-                <span class="s-table-selcount">@_selected.Count selected</span>
+                <span class="s-table-selcount">@string.Format(CultureInfo.CurrentCulture, SelectedCountFormat, _selected.Count)</span>
             }
 
             <div class="s-table-toolbar-spacer"></div>
 
-            @if (ToolbarContent is not null)
-            {
-                @ToolbarContent
-            }
+            @ToolbarContent
         </div>
     }
 
     <div class="s-table-scroll">
-        <table class="s-table @(Striped ? "s-striped" : null) @(Hoverable ? "s-hover" : null) @(Compact ? "s-compact" : null)">
+        <table class="@Css.Classes("s-table", Striped ? "s-striped" : null, Hoverable ? "s-hover" : null, Compact ? "s-compact" : null)"
+               aria-busy="@(_loading ? "true" : null)">
             <thead>
                 <tr>
                     @if (Selectable)
                     {
                         <th class="s-table-selcol">
-                            <label class="s-cb s-table-cb">
-                                <input type="checkbox"
-                                       class="s-cb-native"
-                                       checked="@AllOnPageSelected"
-                                       indeterminate="@SomeOnPageSelected"
-                                       @onchange="OnSelectAllAsync" />
-                                <span class="s-cb-box @(SomeOnPageSelected ? "s-indet" : null)">
-                                    <SIcon Name="@(SomeOnPageSelected ? SIcons.Minus : SIcons.Check)"
-                                           Size="12" Weight="3.2" Class="s-cb-mark" />
-                                </span>
-                            </label>
+                            @SelectBox(AllOnPageSelected, SomeOnPageSelected, SelectAllLabel, OnSelectAllAsync)
                         </th>
                     }
 
-                    @foreach (var col in _columns)
+                    @foreach (var column in _columns)
                     {
-                        <th class="@ColHeaderClass(col)"
-                            style="@(col.Width is null ? null : $"width:{col.Width}")"
-                            aria-sort="@AriaSort(col)">
+                        var sort = SortStateOf(column);
+                        <th class="@Css.Classes(column.Align.ToCssClass(),
+                                                column.Sortable ? "s-sortable" : null,
+                                                sort != SSortDirection.None ? "s-sorted" : null,
+                                                column.HideBelow is not null ? "s-hideable" : null)"
+                            style="@(column.Width is null ? null : $"width:{column.Width}")"
+                            aria-sort="@(column.Sortable ? AriaSort(sort) : null)">
 
-                            @if (col.Sortable)
+                            @if (column.Sortable)
                             {
-                                <button type="button" class="s-table-sort" @onclick="() => SortAsync(col)">
-                                    @HeaderInner(col)
-                                    <span class="s-table-sort-icon @(SortStateOf(col) == SSortDirection.None ? "s-idle" : null)">
-                                        <SIcon Name="@(SortStateOf(col) == SSortDirection.Descending ? SIcons.ChevronDown : SIcons.ChevronUp)"
-                                               Size="13" Weight="2.4" />
+                                <button type="button" class="s-table-sort" @onclick="() => SortAsync(column)">
+                                    @HeaderOf(column)
+                                    <span class="@Css.Classes("s-table-sort-icon", sort == SSortDirection.None ? "s-idle" : null)">
+                                        <SIcon Name="@(sort == SSortDirection.Descending ? SIcons.ChevronDown : SIcons.ChevronUp)" Size="13" Weight="2.4" />
                                     </span>
                                 </button>
                             }
                             else
                             {
-                                @HeaderInner(col)
+                                @HeaderOf(column)
                             }
                         </th>
                     }
@@ -96,8 +87,10 @@
                     @for (var i = 0; i < Math.Min(PageSize, 5); i++)
                     {
                         <tr class="s-table-skeleton">
-                            @if (Selectable) { <td><span class="s-skel"></span></td> }
-                            @foreach (var _ in _columns) { <td><span class="s-skel"></span></td> }
+                            @for (var c = 0; c < ColSpan; c++)
+                            {
+                                <td><span class="s-skel"></span></td>
+                            }
                         </tr>
                     }
                 }
@@ -105,8 +98,14 @@
                 {
                     <tr>
                         <td class="s-table-empty" colspan="@ColSpan">
-                            @if (EmptyContent is not null) { @EmptyContent }
-                            else { <span>@EmptyText</span> }
+                            @if (EmptyContent is not null)
+                            {
+                                @EmptyContent
+                            }
+                            else
+                            {
+                                <span>@EmptyText</span>
+                            }
                         </td>
                     </tr>
                 }
@@ -115,32 +114,31 @@
                     @foreach (var item in _view)
                     {
                         var key = KeyOf(item);
-                        var selected = Selectable && _selected.Contains(key);
+                        var selected = Selectable && _selected.ContainsKey(key);
 
-                        <tr class="@(selected ? "s-selected" : null) @(RowClass?.Invoke(item))"
+                        <tr class="@Css.Classes(selected ? "s-selected" : null, RowClass?.Invoke(item))"
+                            aria-selected="@(Selectable ? (selected ? "true" : "false") : null)"
                             @key="key"
-                            @onclick="() => OnRowClickAsync(item)">
+                            @onclick="() => OnRowClick.InvokeAsync(item)">
 
                             @if (Selectable)
                             {
                                 <td class="s-table-selcol" @onclick:stopPropagation="true">
-                                    <label class="s-cb s-table-cb">
-                                        <input type="checkbox"
-                                               class="s-cb-native"
-                                               checked="@selected"
-                                               @onchange="e => OnSelectRowAsync(item, e)" />
-                                        <span class="s-cb-box">
-                                            <SIcon Name="@SIcons.Check" Size="12" Weight="3.2" Class="s-cb-mark" />
-                                        </span>
-                                    </label>
+                                    @SelectBox(selected, false, SelectRowLabel, e => OnSelectRowAsync(item, e))
                                 </td>
                             }
 
-                            @foreach (var col in _columns)
+                            @foreach (var column in _columns)
                             {
-                                <td class="@ColCellClass(col)">
-                                    @if (col.ChildContent is not null) { @col.ChildContent(item) }
-                                    else { @col.TextOf(item) }
+                                <td class="@Css.Classes(column.Align.ToCssClass(), column.HideBelow is not null ? "s-hideable" : null)">
+                                    @if (column.ChildContent is not null)
+                                    {
+                                        @column.ChildContent(item)
+                                    }
+                                    else
+                                    {
+                                        @column.TextOf(item)
+                                    }
                                 </td>
                             }
                         </tr>
@@ -169,21 +167,22 @@
 </div>
 
 @code {
-    // ---------- data ----------
+    // ---------------------------------------------------------------- data
 
+    /// <summary>Client-side data: searched, sorted and paged in memory.</summary>
     [Parameter] public IEnumerable<TItem>? Items { get; set; }
 
-    /// <summary>Server-side source. Overrides Items. Receives sort, paging and search.</summary>
+    /// <summary>Server-side source; overrides <see cref="Items"/>. Receives paging, sorting and search.</summary>
     [Parameter] public Func<STableRequest, Task<STableResult<TItem>>>? ItemsProvider { get; set; }
 
+    /// <summary><see cref="SColumn{TItem}"/> definitions.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? ToolbarContent { get; set; }
     [Parameter] public RenderFragment? EmptyContent { get; set; }
 
-    // ---------- behaviour ----------
+    // ---------------------------------------------------------------- behaviour
 
     [Parameter] public bool Searchable { get; set; }
-    [Parameter] public string SearchPlaceholder { get; set; } = "Search…";
     [Parameter] public int DebounceMs { get; set; } = 300;
 
     [Parameter] public bool Paginated { get; set; }
@@ -192,6 +191,8 @@
     [Parameter] public IEnumerable<int>? PageSizeOptions { get; set; }
 
     [Parameter] public bool Selectable { get; set; }
+
+    /// <summary>Row identity for selection and diffing. Defaults to the item itself.</summary>
     [Parameter] public Func<TItem, object>? KeySelector { get; set; }
     [Parameter] public IEnumerable<TItem>? SelectedItems { get; set; }
     [Parameter] public EventCallback<IEnumerable<TItem>> SelectedItemsChanged { get; set; }
@@ -199,101 +200,116 @@
     [Parameter] public EventCallback<TItem> OnRowClick { get; set; }
     [Parameter] public Func<TItem, string?>? RowClass { get; set; }
 
-    // ---------- look ----------
+    // ---------------------------------------------------------------- look & text
 
     [Parameter] public bool Striped { get; set; }
     [Parameter] public bool Hoverable { get; set; } = true;
     [Parameter] public bool Compact { get; set; }
+
     [Parameter] public string EmptyText { get; set; } = "No data";
+    [Parameter] public string SearchPlaceholder { get; set; } = "Search…";
+    [Parameter] public string ClearLabel { get; set; } = "Clear search";
 
-    // ---------- state ----------
+    /// <summary>Composite format; {0} is the number of selected rows.</summary>
+    [Parameter] public string SelectedCountFormat { get; set; } = "{0} selected";
+    [Parameter] public string SelectAllLabel { get; set; } = "Select all rows on this page";
+    [Parameter] public string SelectRowLabel { get; set; } = "Select row";
 
-    private readonly List<SColumn<TItem>> _columns = new();
-    private readonly HashSet<object> _selected = new();
-    private readonly Dictionary<object, TItem> _selectedItems = new();
+    // ---------------------------------------------------------------- state
 
-    private List<TItem> _view = new();
-    private List<TItem> _source = new();
+    private readonly List<SColumn<TItem>> _columns = [];
+    private readonly Dictionary<object, TItem> _selected = [];
+
+    private List<TItem> _view = [];
     private int _total;
     private int _page;
     private string _search = "";
     private string? _sortKey;
     private SSortDirection _sortDir = SSortDirection.None;
     private bool _loading;
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _load;
 
-    private int _skip => _page * PageSize;
-    private int LastPage => _total == 0 ? 0 : (int)Math.Ceiling(_total / (double)PageSize) - 1;
+    private Func<STableRequest, Task<STableResult<TItem>>>? _lastProvider;
+    private IEnumerable<TItem>? _lastSelectedItems;
+
+    private int Skip => _page * PageSize;
+    private int LastPage => _total == 0 ? 0 : (int)Math.Ceiling(_total / (double)Math.Max(1, PageSize)) - 1;
     private int ColSpan => _columns.Count + (Selectable ? 1 : 0);
 
-    // ---------- columns ----------
+    // ---------------------------------------------------------------- columns
 
-    internal void AddColumn(SColumn<TItem> col)
+    internal void AddColumn(SColumn<TItem> column)
     {
-        if (_columns.Contains(col)) return;
-        _columns.Add(col);
-        InvokeAsync(StateHasChanged);
+        if (_columns.Contains(column)) return;
+        _columns.Add(column);
+        StateHasChanged();
     }
 
-    internal void RemoveColumn(SColumn<TItem> col)
+    internal void RemoveColumn(SColumn<TItem> column)
     {
-        if (!_columns.Remove(col)) return;
-        InvokeAsync(StateHasChanged);
+        if (_columns.Remove(column)) StateHasChanged();
     }
 
-    private RenderFragment HeaderInner(SColumn<TItem> col) => __builder =>
-    {
-        @if (col.HeaderContent is not null) { @col.HeaderContent }
-        else { <span>@col.Title</span> }
-    };
-
-    private string ColHeaderClass(SColumn<TItem> col) =>
-        string.Join(' ', new[]
+    private static RenderFragment HeaderOf(SColumn<TItem> column) =>
+        column.HeaderContent ?? (b =>
         {
-            col.Align.ToCssClass(),
-            col.Sortable ? "s-sortable" : null,
-            SortStateOf(col) != SSortDirection.None ? "s-sorted" : null,
-            col.HideBelow is not null ? "s-hideable" : null
-        }.Where(x => x is not null));
+            b.OpenElement(0, "span");
+            b.AddContent(1, column.Title);
+            b.CloseElement();
+        });
 
-    private string ColCellClass(SColumn<TItem> col) =>
-        string.Join(' ', new[]
-        {
-            col.Align.ToCssClass(),
-            col.HideBelow is not null ? "s-hideable" : null
-        }.Where(x => x is not null));
+    private SSortDirection SortStateOf(SColumn<TItem> column) =>
+        _sortKey == column.Key ? _sortDir : SSortDirection.None;
 
-    private SSortDirection SortStateOf(SColumn<TItem> col) =>
-        _sortKey == col.Key ? _sortDir : SSortDirection.None;
-
-    private string AriaSort(SColumn<TItem> col) => SortStateOf(col) switch
+    private static string AriaSort(SSortDirection direction) => direction switch
     {
         SSortDirection.Ascending  => "ascending",
         SSortDirection.Descending => "descending",
         _                         => "none"
     };
 
-    // ---------- lifecycle ----------
+    private RenderFragment SelectBox(bool isChecked, bool indeterminate, string label, Func<ChangeEventArgs, Task> onChange) =>
+        @<label class="s-cb s-table-cb">
+            <input type="checkbox"
+                   class="s-cb-native"
+                   checked="@isChecked"
+                   aria-label="@label"
+                   aria-checked="@(indeterminate ? "mixed" : null)"
+                   @onchange="onChange" />
+            <span class="@Css.Classes("s-cb-box", indeterminate ? "s-indet" : null)">
+                <SIcon Name="@(indeterminate ? SIcons.Minus : SIcons.Check)" Size="12" Weight="3.2" Class="s-cb-mark" />
+            </span>
+        </label>;
 
-    protected override void OnParametersSet()
+    // ---------------------------------------------------------------- lifecycle
+
+    protected override async Task OnParametersSetAsync()
     {
-        if (ItemsProvider is null)
+        if (!ReferenceEquals(SelectedItems, _lastSelectedItems))
         {
-            _source = Items?.ToList() ?? new();
+            _lastSelectedItems = SelectedItems;
+            _selected.Clear();
+            foreach (var item in SelectedItems ?? []) _selected[KeyOf(item)] = item;
         }
 
-        if (SelectedItems is not null && _selected.Count == 0)
+        if (ItemsProvider is null)
         {
-            foreach (var item in SelectedItems)
-            {
-                var k = KeyOf(item);
-                _selected.Add(k);
-                _selectedItems[k] = item;
-            }
+            _lastProvider = null;
+            Recompute();
+        }
+        else if (!Equals(ItemsProvider, _lastProvider))
+        {
+            // Delegate.Equals compares target+method, so a method group re-created by a
+            // parent re-render does not trigger a reload
+            _lastProvider = ItemsProvider;
+            await LoadAsync();
         }
     }
 
-    protected override async Task OnParametersSetAsync()
+    /// <summary>Re-fetches from the provider, or recomputes the client-side view.</summary>
+    public Task ReloadAsync() => RefreshAsync();
+
+    private async Task RefreshAsync()
     {
         if (ItemsProvider is not null)
         {
@@ -302,62 +318,41 @@
         else
         {
             Recompute();
+            StateHasChanged();
         }
     }
-    
-    private async Task OnPageChangedAsync(int page)
-    {
-        _page = page;
-        await RefreshAsync();
-    }
 
-    private async Task OnPageSizeChangedAsync(int size)
-    {
-        PageSize = size;
-        _page = 0;
-        await PageSizeChanged.InvokeAsync(size);
-        await RefreshAsync();
-    }
-
-    // ---------- client-side pipeline ----------
+    // ---------------------------------------------------------------- client-side pipeline
 
     private void Recompute()
     {
-        IEnumerable<TItem> q = _source;
+        IEnumerable<TItem> query = Items ?? [];
 
-        if (!string.IsNullOrWhiteSpace(_search))
+        var needle = _search.Trim();
+        if (needle.Length > 0)
         {
-            var needle = _search.Trim();
-            var cols = _columns.Where(c => c.Searchable && c.Value is not null).ToList();
-            q = q.Where(item => cols.Any(c =>
-                c.TextOf(item).Contains(needle, StringComparison.OrdinalIgnoreCase)));
+            var searchable = _columns.Where(c => c.Searchable && c.Value is not null).ToList();
+            query = query.Where(item => searchable.Any(c =>
+                c.TextOf(item).Contains(needle, StringComparison.CurrentCultureIgnoreCase)));
         }
 
-        if (_sortKey is not null && _sortDir != SSortDirection.None)
+        if (_sortDir != SSortDirection.None && _columns.FirstOrDefault(c => c.Key == _sortKey)?.Sorter is { } sorter)
         {
-            var col = _columns.FirstOrDefault(c => c.Key == _sortKey);
-            if (col?.Sorter is { } sorter)
-            {
-                q = _sortDir == SSortDirection.Ascending
-                    ? q.OrderBy(sorter, GComparer.Instance)
-                    : q.OrderByDescending(sorter, GComparer.Instance);
-            }
+            query = _sortDir == SSortDirection.Ascending
+                ? query.OrderBy(sorter, ValueComparer.Instance)
+                : query.OrderByDescending(sorter, ValueComparer.Instance);
         }
 
-        var list = q.ToList();
+        var list = query.ToList();
         _total = list.Count;
-
-        if (_page > LastPage) _page = Math.Max(0, LastPage);
-
-        _view = Paginated
-            ? list.Skip(_skip).Take(PageSize).ToList()
-            : list;
+        _page = Math.Clamp(_page, 0, LastPage);
+        _view = Paginated ? [.. list.Skip(Skip).Take(PageSize)] : list;
     }
 
-    /// <summary>Compares boxed values without forcing IComparable on TItem.</summary>
-    private sealed class GComparer : IComparer<object?>
+    /// <summary>Compares boxed cell values without requiring IComparable on TItem.</summary>
+    private sealed class ValueComparer : IComparer<object?>
     {
-        public static readonly GComparer Instance = new();
+        public static readonly ValueComparer Instance = new();
 
         public int Compare(object? x, object? y)
         {
@@ -375,15 +370,15 @@
         }
     }
 
-    // ---------- server-side ----------
+    // ---------------------------------------------------------------- server-side
 
     private async Task LoadAsync()
     {
         if (ItemsProvider is null) return;
 
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
+        CancelLoad();
+        _load = new CancellationTokenSource();
+        var token = _load.Token;
 
         _loading = true;
         StateHasChanged();
@@ -392,51 +387,53 @@
         {
             var result = await ItemsProvider(new STableRequest
             {
-                Skip = Paginated ? _skip : 0,
+                Skip = Paginated ? Skip : 0,
                 Take = Paginated ? PageSize : int.MaxValue,
                 SortColumn = _sortDir == SSortDirection.None ? null : _sortKey,
                 SortDirection = _sortDir,
                 Search = string.IsNullOrWhiteSpace(_search) ? null : _search.Trim(),
                 CancellationToken = token
             });
+            token.ThrowIfCancellationRequested();
 
-            if (token.IsCancellationRequested) return;
-
-            _view = result.Items.ToList();
+            _view = [.. result.Items];
             _total = result.TotalCount;
+            _loading = false;
 
-            if (_page > LastPage && LastPage >= 0)
+            // the data shrank under us: step back to the last page that exists
+            if (Paginated && _page > LastPage)
             {
                 _page = LastPage;
                 await LoadAsync();
                 return;
             }
+
+            StateHasChanged();
         }
-        catch (OperationCanceledException) { }
-        finally
+        catch (OperationCanceledException)
         {
-            if (!token.IsCancellationRequested)
-            {
-                _loading = false;
-                StateHasChanged();
-            }
         }
     }
 
-    private async Task RefreshAsync()
+    // ---------------------------------------------------------------- paging, sorting, search
+
+    private async Task OnPageChangedAsync(int page)
     {
-        if (ItemsProvider is not null) await LoadAsync();
-        else { Recompute(); StateHasChanged(); }
+        _page = page;
+        await RefreshAsync();
     }
 
-    /// <summary>Re-fetches from the provider, or recomputes the client pipeline.</summary>
-    public Task ReloadAsync() => RefreshAsync();
-
-    // ---------- sorting ----------
-
-    private async Task SortAsync(SColumn<TItem> col)
+    private async Task OnPageSizeChangedAsync(int size)
     {
-        if (_sortKey == col.Key)
+        PageSize = size;
+        _page = 0;
+        await PageSizeChanged.InvokeAsync(size);
+        await RefreshAsync();
+    }
+
+    private async Task SortAsync(SColumn<TItem> column)
+    {
+        if (_sortKey == column.Key)
         {
             _sortDir = _sortDir switch
             {
@@ -448,15 +445,13 @@
         }
         else
         {
-            _sortKey = col.Key;
+            _sortKey = column.Key;
             _sortDir = SSortDirection.Ascending;
         }
 
         _page = 0;
         await RefreshAsync();
     }
-
-    // ---------- search ----------
 
     private async Task OnSearchAsync(ChangeEventArgs e)
     {
@@ -466,20 +461,19 @@
         if (ItemsProvider is null)
         {
             Recompute();
-            StateHasChanged();
             return;
         }
 
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
-
+        CancelLoad();
+        _load = new CancellationTokenSource();
         try
         {
-            await Task.Delay(DebounceMs, token);
-            if (!token.IsCancellationRequested) await LoadAsync();
+            await Task.Delay(DebounceMs, _load.Token);
+            await LoadAsync();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private async Task ClearSearchAsync()
@@ -488,58 +482,52 @@
         _page = 0;
         await RefreshAsync();
     }
-    
-    // ---------- selection ----------
+
+    // ---------------------------------------------------------------- selection
 
     private object KeyOf(TItem item) => KeySelector?.Invoke(item) ?? item!;
 
-    private bool AllOnPageSelected => _view.Count > 0 && _view.All(i => _selected.Contains(KeyOf(i)));
-    private bool SomeOnPageSelected => !AllOnPageSelected && _view.Any(i => _selected.Contains(KeyOf(i)));
+    private bool AllOnPageSelected => _view.Count > 0 && _view.All(i => _selected.ContainsKey(KeyOf(i)));
+    private bool SomeOnPageSelected => !AllOnPageSelected && _view.Any(i => _selected.ContainsKey(KeyOf(i)));
 
     private async Task OnSelectAllAsync(ChangeEventArgs e)
     {
-        var check = e.Value is bool b && b;
-
+        var check = e.Value is true;
         foreach (var item in _view)
         {
-            var k = KeyOf(item);
-            if (check) { _selected.Add(k); _selectedItems[k] = item; }
-            else { _selected.Remove(k); _selectedItems.Remove(k); }
+            if (check) _selected[KeyOf(item)] = item;
+            else _selected.Remove(KeyOf(item));
         }
-
         await EmitSelectionAsync();
     }
 
     private async Task OnSelectRowAsync(TItem item, ChangeEventArgs e)
     {
-        var k = KeyOf(item);
-        if (e.Value is bool b && b) { _selected.Add(k); _selectedItems[k] = item; }
-        else { _selected.Remove(k); _selectedItems.Remove(k); }
-
+        if (e.Value is true) _selected[KeyOf(item)] = item;
+        else _selected.Remove(KeyOf(item));
         await EmitSelectionAsync();
     }
 
     private async Task EmitSelectionAsync()
     {
-        await SelectedItemsChanged.InvokeAsync(_selectedItems.Values.ToList());
-        StateHasChanged();
+        var selection = _selected.Values.ToList();
+        _lastSelectedItems = selection;   // don't re-sync from our own echo
+        await SelectedItemsChanged.InvokeAsync(selection);
     }
 
-    public void ClearSelection()
+    public async Task ClearSelectionAsync()
     {
         _selected.Clear();
-        _selectedItems.Clear();
+        await EmitSelectionAsync();
         StateHasChanged();
     }
 
-    private async Task OnRowClickAsync(TItem item)
+    private void CancelLoad()
     {
-        if (OnRowClick.HasDelegate) await OnRowClick.InvokeAsync(item);
+        _load?.Cancel();
+        _load?.Dispose();
+        _load = null;
     }
 
-    public void Dispose()
-    {
-        _cts?.Cancel();
-        _columns.Clear();
-    }
+    public void Dispose() => CancelLoad();
 }

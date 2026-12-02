@@ -1,6 +1,6 @@
 ﻿@inherits SComponentBase
 
-<div class="@Cls("s-tl-item", LevelClass)" style="@Style" @attributes="Attributes">
+<div class="@RootClass("s-tl-item", Color is { } c ? $"s-tl-{c.Key()}" : null)" style="@Style" @attributes="Attributes">
     <div class="s-tl-rail">
         <span class="s-tl-dot">
             @if (!string.IsNullOrEmpty(Icon))
@@ -28,21 +28,12 @@
 </div>
 
 @code {
-    [CascadingParameter] private STimeline? Parent { get; set; }
-
     [Parameter] public string? Title { get; set; }
     [Parameter] public string? Time { get; set; }
     [Parameter] public string? Icon { get; set; }
-    [Parameter] public STimelineLevel Level { get; set; } = STimelineLevel.Default;
-    [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    private string LevelClass => Level switch
-    {
-        STimelineLevel.Accent  => "s-tl-accent",
-        STimelineLevel.Success => "s-tl-success",
-        STimelineLevel.Warning => "s-tl-warning",
-        STimelineLevel.Danger  => "s-tl-danger",
-        STimelineLevel.Muted   => "s-tl-muted",
-        _                      => null!
-    };
+    /// <summary>Dot colour; the default neutral rail style when null.</summary>
+    [Parameter] public SColor? Color { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 }

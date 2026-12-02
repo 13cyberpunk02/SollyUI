@@ -3,29 +3,31 @@
 @inject SollyThemeService Theme
 
 <button type="button"
-        class="@Cls("s-theme-toggle")"
+        class="@RootClass("s-theme-toggle")"
         style="@Style"
-        aria-label="@(Theme.IsDark ? "Switch to light theme" : "Switch to dark theme")"
+        aria-label="@(Theme.IsDark ? LightLabel : DarkLabel)"
         @onclick="Theme.ToggleAsync"
         @attributes="Attributes">
     <span class="s-tt-track">
-        <span class="s-tt-thumb @(Theme.IsDark ? null : "s-tt-light")">
+        <span class="@Css.Classes("s-tt-thumb", Theme.IsDark ? null : "s-tt-light")">
             <SIcon Name="@(Theme.IsDark ? SIcons.Moon : SIcons.Sun)" Size="13" />
         </span>
     </span>
 </button>
 
 @code {
-    protected override void OnInitialized() => Theme.Changed += OnChanged;
+    [Parameter] public string LightLabel { get; set; } = "Switch to light theme";
+    [Parameter] public string DarkLabel { get; set; } = "Switch to dark theme";
+
+    protected override void OnInitialized() => Theme.Changed += OnThemeChanged;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // reads the persisted theme once per circuit, however many toggles there are
         if (firstRender) await Theme.InitAsync();
     }
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void OnThemeChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Theme.Changed -= OnChanged;
-
-    private async Task OnClickAsync() => await Theme.ToggleAsync();
+    public void Dispose() => Theme.Changed -= OnThemeChanged;
 }

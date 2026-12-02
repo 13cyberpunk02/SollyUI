@@ -1,9 +1,10 @@
 namespace Solly.UI.Core;
 
 public enum SCardVariant { Default, Neon, Flat, Outline }
+
 public enum SCardPadding { None, Compact, Normal, Roomy }
 
-public static class GCardEnumExtensions
+internal static class SCardExtensions
 {
     public static string ToCssClass(this SCardVariant v) => v switch
     {

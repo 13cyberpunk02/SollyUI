@@ -1,20 +1,21 @@
 ﻿namespace Solly.UI.Core;
 
-public class SCommand
+/// <summary>An entry of the command palette.</summary>
+public sealed class SCommand
 {
-    public string Title { get; set; } = "";
-    public string? Group { get; set; }
-    public string? Icon { get; set; }
-    public string? Shortcut { get; set; }
-    public string? Description { get; set; }
+    public string Title { get; init; } = "";
+    public string? Group { get; init; }
+    public string? Icon { get; init; }
+    public string? Shortcut { get; init; }
+    public string? Description { get; init; }
 
     /// <summary>Extra text matched by search but not displayed (aliases, keywords).</summary>
-    public string? Keywords { get; set; }
+    public string? Keywords { get; init; }
 
-    public Func<Task>? OnInvoke { get; set; }
+    public Func<Task>? OnInvoke { get; init; }
 
-    /// <summary>Navigation target; used if OnInvoke is null.</summary>
-    public string? Href { get; set; }
+    /// <summary>Navigation target; used if <see cref="OnInvoke"/> is null.</summary>
+    public string? Href { get; init; }
 
-    public bool Disabled { get; set; }
+    public bool Disabled { get; init; }
 }

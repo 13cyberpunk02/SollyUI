@@ -1,24 +1,22 @@
 ﻿@typeparam TValue
-@inherits SComponentBase
-@using System.Linq.Expressions
-@implements IDisposable
+@inherits SFieldBase<TValue>
 @inject SollyInterop Interop
 
-<div class="s-field @Class" style="@Style">
-    @if (!string.IsNullOrEmpty(Label))
-    {
-        <SLabel Required="@Required">@Label</SLabel>
-    }
+<div class="@RootClass("s-field")" style="@Style">
+    @RenderLabel()
 
-    <SPopover @ref="_pop" OpenChanged="OnOpenChangedAsync">
+    <SPopover @ref="_popover" OpenChanged="OnOpenChangedAsync" Role="presentation">
         <Anchor>
-            <div class="s-select-trigger s-glass @(Disabled ? "s-disabled" : null)"
+            <div class="@Css.Classes("s-select-trigger", "s-glass", ValidationClass, Disabled ? "s-disabled" : null)"
                  role="combobox"
-                 aria-expanded="@IsOpen"
+                 aria-expanded="@(IsOpen ? "true" : "false")"
                  aria-haspopup="listbox"
+                 aria-controls="@($"{Uid}-list")"
+                 aria-disabled="@(Disabled ? "true" : null)"
                  tabindex="@(Disabled ? -1 : 0)"
                  @onclick="ToggleAsync"
-                 @onkeydown="OnTriggerKeyDownAsync">
+                 @onkeydown="OnTriggerKeyDownAsync"
+                 @attributes="Attributes">
 
                 @if (Multiple && _selected.Count > 0)
                 {
@@ -29,7 +27,7 @@
                                 <span class="s-chip-text">@DisplayOf(item)</span>
                                 <span class="s-chip-x"
                                       role="button"
-                                      aria-label="Remove"
+                                      aria-label="@($"{RemoveLabel} {DisplayOf(item)}")"
                                       @onclick:stopPropagation="true"
                                       @onclick="() => ToggleItemAsync(item)">
                                     <SIcon Name="@SIcons.X" Size="11" />
@@ -44,24 +42,23 @@
                 }
                 else
                 {
-                    <span class="s-select-value @(HasValue ? null : "s-placeholder")">
-                        @(HasValue ? DisplayOf(Value!) : Placeholder)
+                    <span class="@Css.Classes("s-select-value", HasSingleValue ? null : "s-placeholder")">
+                        @(HasSingleValue ? DisplayOf(Value!) : Placeholder)
                     </span>
                 }
 
                 <span class="s-select-actions">
-                    @if (Clearable && HasAnySelection && !Disabled)
+                    @if (Clearable && HasSelection && !Disabled)
                     {
                         <span class="s-select-clear"
                               role="button"
-                              aria-label="Clear"
+                              aria-label="@ClearLabel"
                               @onclick:stopPropagation="true"
                               @onclick="ClearAsync">
                             <SIcon Name="@SIcons.X" Size="13" />
                         </span>
                     }
-                    <SIcon Name="@SIcons.ChevronDown"
-                           Class="@($"s-select-caret {(IsOpen ? "s-open" : null)}")" />
+                    <SIcon Name="@SIcons.ChevronDown" Class="@Css.Classes("s-select-caret", IsOpen ? "s-open" : null)" />
                 </span>
             </div>
         </Anchor>
@@ -76,6 +73,7 @@
                            type="text"
                            placeholder="@SearchPlaceholder"
                            value="@_query"
+                           autocomplete="off"
                            @oninput="OnSearchAsync"
                            @onkeydown="OnListKeyDownAsync" />
                     @if (_loading)
@@ -85,34 +83,30 @@
                 </div>
             }
 
-            <div @ref="_list" class="s-select-list" role="listbox"
-                 aria-multiselectable="@Multiple">
-                @if (_loading && _filtered.Count == 0)
+            <div @ref="_list" id="@($"{Uid}-list")" class="s-select-list" role="listbox"
+                 aria-multiselectable="@(Multiple ? "true" : null)">
+                @if (_filtered.Count == 0)
                 {
-                    <div class="s-select-empty">@LoadingText</div>
-                }
-                else if (_filtered.Count == 0)
-                {
-                    <div class="s-select-empty">@EmptyText</div>
+                    <div class="s-select-empty">@(_loading ? LoadingText : EmptyText)</div>
                 }
                 else
                 {
                     @for (var i = 0; i < _filtered.Count; i++)
                     {
-                        var idx = i;
+                        var index = i;
                         var item = _filtered[i];
                         var selected = IsSelected(item);
 
-                        <div class="s-select-item @(idx == _active ? "s-active" : null) @(selected ? "s-selected" : null)"
-                             data-gidx="@idx"
+                        <div class="@Css.Classes("s-select-item", index == _active ? "s-active" : null, selected ? "s-selected" : null)"
+                             data-sidx="@index"
                              role="option"
-                             aria-selected="@selected"
+                             aria-selected="@(selected ? "true" : "false")"
                              @onclick="() => ChooseAsync(item)"
-                             @onpointerenter="@(() => SetActive(idx))">
+                             @onpointerenter="() => SetActive(index)">
 
                             @if (Multiple)
                             {
-                                <span class="s-select-tick s-glass @(selected ? "s-on" : null)">
+                                <span class="@Css.Classes("s-select-tick", "s-glass", selected ? "s-on" : null)">
                                     <SIcon Name="@SIcons.Check" Size="11" Weight="3" />
                                 </span>
                             }
@@ -139,55 +133,44 @@
         </ChildContent>
     </SPopover>
 
-    @if (!string.IsNullOrEmpty(Hint))
-    {
-        <div class="s-hint">@Hint</div>
-    }
-    @if (_edit is not null && ValueExpression is not null)
-    {
-        <ValidationMessage For="@ValueExpression" class="s-error" />
-    }
+    @RenderFooter()
 </div>
 
 @code {
-    [CascadingParameter] private EditContext? _edit { get; set; }
-
-    // --- single ---
-    [Parameter] public TValue? Value { get; set; }
-    [Parameter] public EventCallback<TValue?> ValueChanged { get; set; }
-    [Parameter] public Expression<Func<TValue?>>? ValueExpression { get; set; }
-
-    // --- multiple ---
+    // ---- multiple selection (Value/ValueChanged are used in single mode) ----
+    [Parameter] public bool Multiple { get; set; }
     [Parameter] public IEnumerable<TValue>? Values { get; set; }
     [Parameter] public EventCallback<IEnumerable<TValue>> ValuesChanged { get; set; }
-    [Parameter] public bool Multiple { get; set; }
+
+    /// <summary>Chips shown in the trigger before collapsing into "+N".</summary>
     [Parameter] public int MaxChips { get; set; } = 3;
 
-    // --- data ---
+    // ---- data ----
     [Parameter] public IEnumerable<TValue>? Items { get; set; }
 
     /// <summary>Async source. Receives the search query; called on open and on each keystroke (debounced).</summary>
     [Parameter] public Func<string, CancellationToken, Task<IEnumerable<TValue>>>? ItemsProvider { get; set; }
 
     [Parameter] public Func<TValue, string>? Display { get; set; }
-    [Parameter] public Func<TValue, string, bool>? Filter { get; set; }
-    [Parameter] public RenderFragment<TValue>? ItemTemplate { get; set; }
-    [Parameter] public IEqualityComparer<TValue> Comparer { get; set; } = EqualityComparer<TValue>.Default;
 
-    // --- ui ---
-    [Parameter] public string? Label { get; set; }
-    [Parameter] public string? Hint { get; set; }
+    /// <summary>Custom match for client-side search. Default: display text contains the query.</summary>
+    [Parameter] public Func<TValue, string, bool>? Filter { get; set; }
+
+    [Parameter] public RenderFragment<TValue>? ItemTemplate { get; set; }
+    [Parameter] public IEqualityComparer<TValue>? Comparer { get; set; }
+
+    // ---- ui ----
     [Parameter] public string Placeholder { get; set; } = "Select…";
     [Parameter] public string SearchPlaceholder { get; set; } = "Search…";
     [Parameter] public string EmptyText { get; set; } = "No options";
     [Parameter] public string LoadingText { get; set; } = "Loading…";
+    [Parameter] public string ClearLabel { get; set; } = "Clear";
+    [Parameter] public string RemoveLabel { get; set; } = "Remove";
     [Parameter] public bool Searchable { get; set; }
     [Parameter] public bool Clearable { get; set; }
-    [Parameter] public bool Disabled { get; set; }
-    [Parameter] public bool Required { get; set; }
     [Parameter] public int DebounceMs { get; set; } = 250;
 
-    private SPopover? _pop;
+    private SPopover? _popover;
     private ElementReference _list;
     private ElementReference _search;
 
@@ -198,21 +181,17 @@
     private int _active = -1;
     private bool _loading;
     private bool _focusSearch;
+    private CancellationTokenSource? _load;
 
-    private CancellationTokenSource? _cts;
-    private FieldIdentifier _field;
+    private IEqualityComparer<TValue> EffectiveComparer => Comparer ?? EqualityComparer<TValue>.Default;
+    private bool IsOpen => _popover?.IsOpen == true;
+    private bool HasSingleValue => !Multiple && Value is not null;
+    private bool HasSelection => Multiple ? _selected.Count > 0 : Value is not null;
 
-    private bool IsOpen => _pop?.IsOpen == true;
-    private bool HasValue => !Multiple && Value is not null;
-    private bool HasAnySelection => Multiple ? _selected.Count > 0 : Value is not null;
-
-    private string DisplayOf(TValue v) => Display?.Invoke(v) ?? v?.ToString() ?? "";
+    private string DisplayOf(TValue item) => Display?.Invoke(item) ?? item?.ToString() ?? "";
 
     protected override void OnParametersSet()
     {
-        if (_edit is not null && ValueExpression is not null)
-            _field = FieldIdentifier.Create(ValueExpression);
-
         _selected = Values?.ToList() ?? [];
 
         if (ItemsProvider is null)
@@ -223,36 +202,20 @@
     }
 
     private bool IsSelected(TValue item) => Multiple
-        ? _selected.Any(x => Comparer.Equals(x, item))
-        : Value is not null && Comparer.Equals(item, Value);
+        ? _selected.Contains(item, EffectiveComparer)
+        : Value is not null && EffectiveComparer.Equals(item, Value);
 
     private void ApplyFilter()
     {
-        if (string.IsNullOrWhiteSpace(_query))
-        {
-            _filtered = _all.ToList();
-            return;
-        }
-
         var q = _query.Trim();
-        _filtered = _all.Where(x => Filter?
-                .Invoke(x, q) ?? DisplayOf(x)
-                .Contains(q, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+        _filtered = q.Length == 0
+            ? [.. _all]
+            : [.. _all.Where(x => Filter?.Invoke(x, q) ?? DisplayOf(x).Contains(q, StringComparison.CurrentCultureIgnoreCase))];
     }
 
-    private void SetActive(int i)
-    {
-        if (_active == i) return;
-        _active = i;
-        StateHasChanged();
-    }
+    private void SetActive(int index) => _active = index;
 
-    private async Task ToggleAsync()
-    {
-        if (Disabled || _pop is null) return;
-        await _pop.ToggleAsync();
-    }
+    private Task ToggleAsync() => Disabled || _popover is null ? Task.CompletedTask : _popover.ToggleAsync();
 
     private async Task OnOpenChangedAsync(bool open)
     {
@@ -261,10 +224,8 @@
             _query = "";
             _focusSearch = Searchable;
 
-            if (ItemsProvider is not null)
-                await LoadAsync();
-            else
-                ApplyFilter();
+            if (ItemsProvider is not null) await LoadAsync(debounce: false);
+            else ApplyFilter();
 
             _active = _filtered.FindIndex(IsSelected);
             if (_active < 0 && _filtered.Count > 0) _active = 0;
@@ -272,7 +233,7 @@
         else
         {
             _active = -1;
-            _cts?.Cancel();
+            CancelLoad();
         }
 
         StateHasChanged();
@@ -280,41 +241,37 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_focusSearch) return;
+        if (!_focusSearch || !IsOpen) return;
         _focusSearch = false;
-        try { await Interop.FocusAsync(_search); }
-        catch (JSException) { }
-        catch (JSDisconnectedException) { }
+        await Interop.FocusAsync(_search);
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool debounce)
     {
         if (ItemsProvider is null) return;
 
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
-
-        _loading = true;
-        StateHasChanged();
+        CancelLoad();
+        _load = new CancellationTokenSource();
+        var token = _load.Token;
 
         try
         {
-            var result = await ItemsProvider(_query, token);
-            if (token.IsCancellationRequested) return;
+            if (debounce && DebounceMs > 0) await Task.Delay(DebounceMs, token);
 
-            _all = result.ToList();
-            _filtered = _all.ToList();   // provider already filtered
+            _loading = true;
+            StateHasChanged();
+
+            var result = await ItemsProvider(_query, token);
+            token.ThrowIfCancellationRequested();
+
+            _all = [.. result];
+            _filtered = [.. _all];   // the provider already filtered
             _active = _filtered.Count > 0 ? 0 : -1;
+            _loading = false;
+            StateHasChanged();
         }
-        catch (OperationCanceledException) { }
-        finally
+        catch (OperationCanceledException)
         {
-            if (!token.IsCancellationRequested)
-            {
-                _loading = false;
-                StateHasChanged();
-            }
         }
     }
 
@@ -324,52 +281,29 @@
 
         if (ItemsProvider is not null)
         {
-            _cts?.Cancel();
-            _cts = new CancellationTokenSource();
-            var token = _cts.Token;
+            await LoadAsync(debounce: true);
+            return;
+        }
 
-            try
-            {
-                await Task.Delay(DebounceMs, token);
-                if (token.IsCancellationRequested) return;
-                await LoadAsync();
-            }
-            catch (OperationCanceledException) { }
-        }
-        else
-        {
-            ApplyFilter();
-            _active = _filtered.Count > 0 ? 0 : -1;
-            StateHasChanged();
-        }
+        ApplyFilter();
+        _active = _filtered.Count > 0 ? 0 : -1;
     }
 
-    private async Task ChooseAsync(TValue item)
-    {
-        if (Multiple) await ToggleItemAsync(item);
-        else await SelectSingleAsync(item);
-    }
+    private Task ChooseAsync(TValue item) => Multiple ? ToggleItemAsync(item) : SelectSingleAsync(item);
 
     private async Task SelectSingleAsync(TValue item)
     {
-        Value = item;
-        await ValueChanged.InvokeAsync(item);
-        NotifyEdit();
-        if (_pop is not null) await _pop.CloseAsync();
+        await SetValueAsync(item);
+        if (_popover is not null) await _popover.CloseAsync();
     }
 
     private async Task ToggleItemAsync(TValue item)
     {
-        var existing = _selected.FirstOrDefault(x => Comparer.Equals(x, item));
-
-        if (existing is not null || _selected.Any(x => Comparer.Equals(x, item)))
-            _selected.RemoveAll(x => Comparer.Equals(x, item));
-        else
+        if (_selected.RemoveAll(x => EffectiveComparer.Equals(x, item)) == 0)
             _selected.Add(item);
 
         await ValuesChanged.InvokeAsync(_selected.ToList());
-        NotifyEdit();
-        StateHasChanged();
+        NotifyFieldChanged();
     }
 
     private async Task ClearAsync()
@@ -377,21 +311,13 @@
         if (Multiple)
         {
             _selected.Clear();
-            await ValuesChanged.InvokeAsync(Array.Empty<TValue>());
+            await ValuesChanged.InvokeAsync([]);
+            NotifyFieldChanged();
         }
         else
         {
-            Value = default;
-            await ValueChanged.InvokeAsync(default);
+            await SetValueAsync(default);
         }
-        NotifyEdit();
-        StateHasChanged();
-    }
-
-    private void NotifyEdit()
-    {
-        if (_edit is not null && ValueExpression is not null)
-            _edit.NotifyFieldChanged(_field);
     }
 
     private Task OnTriggerKeyDownAsync(KeyboardEventArgs e) => HandleKeyAsync(e, fromTrigger: true);
@@ -399,56 +325,49 @@
 
     private async Task HandleKeyAsync(KeyboardEventArgs e, bool fromTrigger)
     {
-        if (Disabled || _pop is null) return;
+        if (Disabled || _popover is null) return;
 
-        var open = _pop.IsOpen;
-
-        if (!open)
+        if (!_popover.IsOpen)
         {
-            if (e.Key is "ArrowDown" or "Enter" or " ")
-                await _pop.OpenAsync();
+            if (e.Key is "ArrowDown" or "Enter" or " ") await _popover.OpenAsync();
             return;
         }
 
         switch (e.Key)
         {
-            case "ArrowDown":
-                _active = Math.Min(_active + 1, _filtered.Count - 1);
-                break;
-
-            case "ArrowUp":
-                _active = Math.Max(_active - 1, 0);
-                break;
-
-            case "Home":
-                _active = 0;
-                break;
-
-            case "End":
-                _active = _filtered.Count - 1;
-                break;
+            case "ArrowDown": _active = Math.Min(_active + 1, _filtered.Count - 1); break;
+            case "ArrowUp":   _active = Math.Max(_active - 1, 0); break;
+            case "Home":      _active = 0; break;
+            case "End":       _active = _filtered.Count - 1; break;
 
             case "Enter":
-
             case " " when fromTrigger:
-                if (_active >= 0 && _active < _filtered.Count)
-                    await ChooseAsync(_filtered[_active]);
+                if (_active >= 0 && _active < _filtered.Count) await ChooseAsync(_filtered[_active]);
                 return;
 
             case "Escape":
             case "Tab":
-                await _pop.CloseAsync();
+                await _popover.CloseAsync();
                 return;
 
             default:
                 return;
         }
 
-        StateHasChanged();
-        try { await Interop.ScrollIntoViewAsync(_list, _active); }
-        catch (JSException) { }
-        catch (JSDisconnectedException) { }
+        await Interop.ScrollItemIntoViewAsync(_list, _active);
     }
-    
-    public void Dispose() => _cts?.Cancel();
+
+    private void CancelLoad()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        _load = null;
+        _loading = false;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) CancelLoad();
+        base.Dispose(disposing);
+    }
 }

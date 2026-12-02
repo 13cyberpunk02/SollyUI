@@ -1,24 +1,22 @@
 @inherits SComponentBase
 
-<span class="@Cls("s-badge", LevelClass, Mono ? "s-badge-mono" : null)"
-      style="@Style" @attributes="Attributes">
-    @if (Pulse) { <span class="s-badge-dot"></span> }
+<span class="@RootClass("s-badge", $"s-badge-{Color.Key()}", Mono ? "s-badge-mono" : null)"
+      style="@Style"
+      @attributes="Attributes">
+    @if (Pulse)
+    {
+        <span class="s-badge-dot"></span>
+    }
     @ChildContent
 </span>
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
-    [Parameter] public SBadgeLevel Level { get; set; } = SBadgeLevel.Accent;
-    [Parameter] public bool Pulse { get; set; }
-    [Parameter] public bool Mono { get; set; }
+    [Parameter] public SColor Color { get; set; } = SColor.Accent;
 
-    private string? LevelClass => Level switch
-    {
-        SBadgeLevel.Success => "s-badge-success",
-        SBadgeLevel.Warning => "s-badge-warning",
-        SBadgeLevel.Error   => "s-badge-error",
-        SBadgeLevel.Info    => "s-badge-info",
-        SBadgeLevel.Neutral => "s-badge-neutral",
-        _                   => null
-    };
+    /// <summary>Animated status dot in front of the text.</summary>
+    [Parameter] public bool Pulse { get; set; }
+
+    /// <summary>Monospace text, for keys and codes.</summary>
+    [Parameter] public bool Mono { get; set; }
 }

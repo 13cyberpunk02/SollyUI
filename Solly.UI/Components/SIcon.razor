@@ -1,10 +1,11 @@
 ﻿@inherits SComponentBase
 
-<svg class="@Cls("s-icon")"
+@* Name is trusted SVG markup (see SIcons) and is rendered as-is — never pass user input. *@
+<svg class="@RootClass("s-icon")"
      style="@Style"
      viewBox="0 0 24 24"
      width="@Size" height="@Size"
-     fill="none" stroke="currentColor" stroke-width="@Weight"
+     fill="none" stroke="currentColor" stroke-width="@Css.Num(Weight)"
      stroke-linecap="round" stroke-linejoin="round"
      aria-hidden="true" focusable="false"
      @attributes="Attributes">
@@ -12,7 +13,11 @@
 </svg>
 
 @code {
+    /// <summary>SVG inner markup, usually one of the <see cref="SIcons"/> constants.</summary>
     [Parameter, EditorRequired] public string Name { get; set; } = "";
+
     [Parameter] public int Size { get; set; } = 18;
+
+    /// <summary>Stroke width.</summary>
     [Parameter] public double Weight { get; set; } = 1.6;
 }

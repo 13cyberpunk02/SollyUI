@@ -1,15 +1,15 @@
 @inherits SComponentBase
 
-<EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="HandleInvalidSubmit">
+<EditForm EditContext="_editContext" OnValidSubmit="OnValidSubmit" OnInvalidSubmit="OnInvalidSubmit">
     @if (Validator)
     {
         <DataAnnotationsValidator />
     }
 
-    <div class="@Cls("s-form")" style="@Style" @attributes="Attributes">
+    <div class="@RootClass("s-form")" style="@Style" @attributes="Attributes">
         @if (ShowSummary)
         {
-            <SFormSummary />
+            <SFormSummary Title="@SummaryTitle" />
         }
         @ChildContent
     </div>
@@ -19,27 +19,26 @@
     [Parameter, EditorRequired] public object Model { get; set; } = default!;
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    [Parameter] public EventCallback OnValidSubmit { get; set; }
-    [Parameter] public EventCallback OnInvalidSubmit { get; set; }
+    [Parameter] public EventCallback<EditContext> OnValidSubmit { get; set; }
+    [Parameter] public EventCallback<EditContext> OnInvalidSubmit { get; set; }
 
-    /// <summary>Attach DataAnnotationsValidator automatically.</summary>
+    /// <summary>Attach a DataAnnotationsValidator automatically.</summary>
     [Parameter] public bool Validator { get; set; } = true;
 
-    /// <summary>Show a summary of validation errors at the top on submit.</summary>
+    /// <summary>Show a summary of validation errors above the fields.</summary>
     [Parameter] public bool ShowSummary { get; set; }
 
-    private EditContext _editContext = default!;
-    private object? _lastModel;
+    [Parameter] public string SummaryTitle { get; set; } = "Please fix the following:";
+
+    private EditContext? _editContext;
+
+    /// <summary>The form's EditContext (recreated when <see cref="Model"/> changes).</summary>
+    public EditContext? EditContext => _editContext;
 
     protected override void OnParametersSet()
     {
-        if (!ReferenceEquals(Model, _lastModel))
-        {
+        ArgumentNullException.ThrowIfNull(Model);
+        if (_editContext is null || !ReferenceEquals(_editContext.Model, Model))
             _editContext = new EditContext(Model);
-            _lastModel = Model;
-        }
     }
-
-    private async Task HandleValidSubmit() => await OnValidSubmit.InvokeAsync();
-    private async Task HandleInvalidSubmit() => await OnInvalidSubmit.InvokeAsync();
 }

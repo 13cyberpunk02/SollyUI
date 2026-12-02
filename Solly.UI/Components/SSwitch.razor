@@ -1,9 +1,9 @@
-﻿@using System.Linq.Expressions
-@inherits SComponentBase
+﻿@inherits SFieldBase<bool>
 
-<div class="s-sw-field @Class" style="@Style">
-    <label class="s-sw @(Disabled ? "s-disabled" : null)">
+<div class="@RootClass("s-sw-field", ValidationClass)" style="@Style">
+    <label class="@Css.Classes("s-sw", Disabled ? "s-disabled" : null)">
         <input type="checkbox"
+               role="switch"
                class="s-sw-native"
                checked="@Value"
                disabled="@Disabled"
@@ -14,9 +14,13 @@
             <span class="s-sw-thumb"></span>
         </span>
 
-        @if (ChildContent is not null || !string.IsNullOrEmpty(Label))
+        @if (ChildContent is not null)
         {
-            <span class="s-sw-label">@(ChildContent ?? (RenderFragment)(b => b.AddContent(0, Label)))</span>
+            <span class="s-sw-label">@ChildContent</span>
+        }
+        else if (!string.IsNullOrEmpty(Label))
+        {
+            <span class="s-sw-label">@Label</span>
         }
     </label>
 
@@ -24,42 +28,12 @@
     {
         <div class="s-hint s-sw-hint">@Hint</div>
     }
-
-    @if (_edit is not null && ValueExpression is not null)
-    {
-        <ValidationMessage For="@ValueExpression" class="s-error" />
-    }
+    @RenderValidationMessage()
 </div>
 
 @code {
-    [CascadingParameter] private EditContext? _edit { get; set; }
-
-    [Parameter] public bool Value { get; set; }
-    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
-    [Parameter] public Expression<Func<bool>>? ValueExpression { get; set; }
-
+    /// <summary>Label content; overrides <c>Label</c>.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
-    [Parameter] public string? Label { get; set; }
-    [Parameter] public string? Hint { get; set; }
-    [Parameter] public bool Disabled { get; set; }
 
-    private FieldIdentifier _field;
-
-    protected override void OnParametersSet()
-    {
-        if (_edit is not null && ValueExpression is not null)
-            _field = FieldIdentifier.Create(ValueExpression);
-    }
-
-    private async Task OnChangeAsync(ChangeEventArgs e)
-    {
-        var v = e.Value is bool and true;
-        if (v == Value) return;
-
-        Value = v;
-        await ValueChanged.InvokeAsync(v);
-
-        if (_edit is not null && ValueExpression is not null)
-            _edit.NotifyFieldChanged(_field);
-    }
+    private Task OnChangeAsync(ChangeEventArgs e) => SetValueAsync(e.Value is true);
 }

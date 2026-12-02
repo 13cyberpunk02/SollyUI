@@ -3,20 +3,14 @@
 @if (SubmenuContent is null)
 {
     <button type="button"
-            class="@Cls("s-menu-item", Danger ? "s-menu-danger" : null)"
-            role="menuitem"
+            class="@RootClass("s-menu-item", Danger ? "s-menu-danger" : null)"
+            style="@Style"
+            role="@(Checked ? "menuitemcheckbox" : "menuitem")"
+            aria-checked="@(Checked ? "true" : null)"
             disabled="@Disabled"
-            @onclick="InvokeAsync">
-
-        @if (!string.IsNullOrEmpty(Icon))
-        {
-            <span class="s-menu-icon"><SIcon Name="@Icon" Size="16" /></span>
-        }
-        else if (Inset)
-        {
-            <span class="s-menu-icon"></span>
-        }
-
+            @onclick="OnClickAsync"
+            @attributes="Attributes">
+        @Lead
         <span class="s-menu-label">@ChildContent</span>
 
         @if (Checked)
@@ -31,29 +25,25 @@
 }
 else
 {
-    <div class="s-menu-sub @(_open ? "s-open" : null)"
-         @onmouseenter="Open" @onmouseleave="Close">
+    <div class="@Css.Classes("s-menu-sub", _submenuOpen ? "s-open" : null)"
+         @onmouseenter="() => _submenuOpen = true"
+         @onmouseleave="() => _submenuOpen = false">
 
         <button type="button"
-                class="@Cls("s-menu-item")"
+                class="@RootClass("s-menu-item")"
+                style="@Style"
                 role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded="@(_submenuOpen ? "true" : "false")"
                 disabled="@Disabled"
-                @onclick="Toggle">
-
-            @if (!string.IsNullOrEmpty(Icon))
-            {
-                <span class="s-menu-icon"><SIcon Name="@Icon" Size="16" /></span>
-            }
-            else if (Inset)
-            {
-                <span class="s-menu-icon"></span>
-            }
-
+                @onclick="() => _submenuOpen = !_submenuOpen"
+                @attributes="Attributes">
+            @Lead
             <span class="s-menu-label">@ChildContent</span>
             <span class="s-menu-arrow"><SIcon Name="@SIcons.ChevronRight" Size="15" Weight="2.2" /></span>
         </button>
 
-        @if (_open)
+        @if (_submenuOpen)
         {
             <div class="s-dd-menu s-menu-flyout" role="menu">
                 @SubmenuContent
@@ -66,6 +56,8 @@ else
     [CascadingParameter] private SDropdownMenu? Menu { get; set; }
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Nested items shown in a flyout.</summary>
     [Parameter] public RenderFragment? SubmenuContent { get; set; }
 
     [Parameter] public string? Icon { get; set; }
@@ -82,16 +74,17 @@ else
     /// <summary>Keep the menu open after clicking (e.g. toggles).</summary>
     [Parameter] public bool KeepOpen { get; set; }
 
-    private bool _open;
+    private bool _submenuOpen;
 
-    private void Open() => _open = true;
-    private void Close() => _open = false;
-    private void Toggle() => _open = !_open;
+    private RenderFragment? Lead =>
+        !string.IsNullOrEmpty(Icon) ? @<span class="s-menu-icon"><SIcon Name="@Icon" Size="16" /></span>
+        : Inset ? @<span class="s-menu-icon"></span>
+        : null;
 
-    private async Task InvokeAsync()
+    private async Task OnClickAsync()
     {
         if (Disabled) return;
-        if (OnClick.HasDelegate) await OnClick.InvokeAsync();
+        await OnClick.InvokeAsync();
         if (!KeepOpen && Menu is not null) await Menu.CloseAsync();
     }
 }

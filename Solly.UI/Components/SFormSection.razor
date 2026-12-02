@@ -1,6 +1,6 @@
 @inherits SComponentBase
 
-<section class="@Cls("s-form-section", Bordered ? "s-form-section-bordered" : null)"
+<section class="@RootClass("s-form-section", Bordered ? "s-form-section-bordered" : null)"
          style="@Style" @attributes="Attributes">
 
     @if (!string.IsNullOrEmpty(Title) || !string.IsNullOrEmpty(Description) || HeaderContent is not null)

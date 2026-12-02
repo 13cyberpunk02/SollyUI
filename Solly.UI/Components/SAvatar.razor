@@ -1,36 +1,38 @@
 @inherits SComponentBase
 
-<span class="@Cls("s-avatar", SizeClass, ShapeClass)"
-      style="@AvatarStyle @Style"
+<span class="@RootClass("s-avatar", Size.ToCssClass(), Square ? "s-avatar-square" : "s-avatar-round")"
+      style="@RootStyle(HueStyle)"
       title="@Title"
       @attributes="Attributes">
 
-    @if (!string.IsNullOrEmpty(Src) && !_imgError)
+    @if (ShowImage)
     {
-        <img class="s-avatar-img" src="@Src" alt="@(Alt ?? Name)" @onerror="OnImgError" />
+        <img class="s-avatar-img" src="@Src" alt="@(Alt ?? Name ?? "")" @onerror="OnImageError" />
     }
     else if (!string.IsNullOrEmpty(Icon))
     {
-        <SIcon Name="@Icon" Size="@IconSize" />
+        <SIcon Name="@Icon" Size="@Size.IconSize()" />
     }
-    else if (!string.IsNullOrEmpty(Name))
+    else if (!string.IsNullOrEmpty(Initials))
     {
         <span class="s-avatar-initials">@Initials</span>
     }
     else
     {
-        <SIcon Name="@SIcons.Cursor" Size="@IconSize" />
+        <SIcon Name="@SIcons.User" Size="@Size.IconSize()" />
     }
 
     @if (Status != SAvatarStatus.None)
     {
-        <span class="s-avatar-status @StatusClass"></span>
+        <span class="s-avatar-status @Status.ToCssClass()"></span>
     }
 </span>
 
 @code {
     [Parameter] public string? Src { get; set; }
     [Parameter] public string? Alt { get; set; }
+
+    /// <summary>Person's name; used for initials, the background hue and the image alt text.</summary>
     [Parameter] public string? Name { get; set; }
     [Parameter] public string? Icon { get; set; }
     [Parameter] public string? Title { get; set; }
@@ -39,19 +41,29 @@
     [Parameter] public bool Square { get; set; }
     [Parameter] public SAvatarStatus Status { get; set; } = SAvatarStatus.None;
 
-    /// <summary>Fixed hue for the initials background. Null derives it from Name.</summary>
+    /// <summary>Fixed hue for the initials background. Null derives it from <see cref="Name"/>.</summary>
     [Parameter] public int? Hue { get; set; }
 
-    private bool _imgError;
+    private bool _imageFailed;
+    private string? _lastSrc;
 
-    private void OnImgError() => _imgError = true;
+    private bool ShowImage => !string.IsNullOrEmpty(Src) && !_imageFailed;
+
+    protected override void OnParametersSet()
+    {
+        if (Src == _lastSrc) return;
+        _lastSrc = Src;
+        _imageFailed = false;   // retry when the source changes
+    }
+
+    private void OnImageError() => _imageFailed = true;
 
     private string Initials
     {
         get
         {
             if (string.IsNullOrWhiteSpace(Name)) return "";
-            var parts = Name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var parts = Name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             return parts.Length switch
             {
                 0 => "",
@@ -61,41 +73,16 @@
         }
     }
 
-    private int DerivedHue => Hue ?? (string.IsNullOrEmpty(Name)
-        ? 173
-        : Math.Abs(Name.Aggregate(17, (h, c) => h * 31 + c)) % 360);
+    private string? HueStyle =>
+        ShowImage || !string.IsNullOrEmpty(Icon) || string.IsNullOrEmpty(Name)
+            ? null
+            : $"--s-av-h:{Hue ?? StableHue(Name)}";
 
-    private string AvatarStyle =>
-        string.IsNullOrEmpty(Src) && string.IsNullOrEmpty(Icon) && !string.IsNullOrEmpty(Name)
-            ? $"--s-av-h:{DerivedHue};"
-            : "";
-
-    private string SizeClass => Size switch
+    /// <summary>Deterministic across processes (string.GetHashCode is randomized).</summary>
+    private static int StableHue(string text)
     {
-        SAvatarSize.XSmall => "s-avatar-xs",
-        SAvatarSize.Small  => "s-avatar-sm",
-        SAvatarSize.Large  => "s-avatar-lg",
-        SAvatarSize.XLarge => "s-avatar-xl",
-        _                  => "s-avatar-md"
-    };
-
-    private int IconSize => Size switch
-    {
-        SAvatarSize.XSmall => 12,
-        SAvatarSize.Small  => 14,
-        SAvatarSize.Large  => 22,
-        SAvatarSize.XLarge => 28,
-        _                  => 18
-    };
-
-    private string ShapeClass => Square ? "s-avatar-square" : "s-avatar-round";
-
-    private string StatusClass => Status switch
-    {
-        SAvatarStatus.Online  => "s-status-online",
-        SAvatarStatus.Away    => "s-status-away",
-        SAvatarStatus.Busy    => "s-status-busy",
-        SAvatarStatus.Offline => "s-status-offline",
-        _                     => ""
-    };
+        var hash = 17;
+        foreach (var ch in text) hash = unchecked(hash * 31 + ch);
+        return (int)((uint)hash % 360);
+    }
 }

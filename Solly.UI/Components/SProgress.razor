@@ -2,16 +2,16 @@
 
 @if (Circular)
 {
-    <div class="@Cls("s-progress-ring", LevelClass, Indeterminate ? "s-indet" : null)"
-         style="@($"--s-ring-size:{Diameter}px;--s-ring-w:{Thickness}px;") @Style"
+    <div class="@RootClass("s-progress-ring", ColorClass, Indeterminate ? "s-indet" : null)"
+         style="@RootStyle($"--s-ring-size:{Diameter}px", $"--s-ring-w:{Thickness}px")"
          role="progressbar"
-         aria-valuenow="@(Indeterminate ? null : ((int)Percent).ToString())"
+         aria-label="@Label"
+         aria-valuenow="@AriaValue"
          aria-valuemin="0" aria-valuemax="100"
          @attributes="Attributes">
         <svg viewBox="0 0 100 100">
-            <circle class="s-ring-track" cx="50" cy="50" r="@R" />
-            <circle class="s-ring-fill" cx="50" cy="50" r="@R"
-                    style="@RingStyle" />
+            <circle class="s-ring-track" cx="50" cy="50" r="@Radius" />
+            <circle class="s-ring-fill" cx="50" cy="50" r="@Radius" style="@RingStyle" />
         </svg>
         @if (ShowValue && !Indeterminate)
         {
@@ -21,20 +21,26 @@
 }
 else
 {
-    <div class="g-progress-wrap @Class" style="@Style">
+    <div class="@RootClass("s-progress-wrap")" style="@Style" @attributes="Attributes">
         @if (!string.IsNullOrEmpty(Label) || (ShowValue && !Indeterminate))
         {
             <div class="s-progress-head">
-                @if (!string.IsNullOrEmpty(Label)) { <span class="s-progress-label">@Label</span> }
-                @if (ShowValue && !Indeterminate) { <span class="s-progress-val">@Display</span> }
+                @if (!string.IsNullOrEmpty(Label))
+                {
+                    <span class="s-progress-label">@Label</span>
+                }
+                @if (ShowValue && !Indeterminate)
+                {
+                    <span class="s-progress-val">@Display</span>
+                }
             </div>
         }
-        <div class="@Cls("s-progress", LevelClass, Indeterminate ? "s-indet" : null)"
+        <div class="@Css.Classes("s-progress", ColorClass, Indeterminate ? "s-indet" : null)"
              role="progressbar"
-             aria-valuenow="@(Indeterminate ? null : ((int)Percent).ToString())"
-             aria-valuemin="0" aria-valuemax="100"
-             @attributes="Attributes">
-            <div class="s-progress-bar" style="@(Indeterminate ? null : $"width:{Percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%")"></div>
+             aria-label="@Label"
+             aria-valuenow="@AriaValue"
+             aria-valuemin="0" aria-valuemax="100">
+            <div class="s-progress-bar" style="@(Indeterminate ? null : $"width:{Css.Num(Percent)}%")"></div>
         </div>
     </div>
 }
@@ -53,32 +59,29 @@ else
     [Parameter] public int Diameter { get; set; } = 56;
     [Parameter] public int Thickness { get; set; } = 6;
 
-    [Parameter] public SAlertLevel? Level { get; set; }
+    /// <summary>Fill colour; the accent when null.</summary>
+    [Parameter] public SColor? Color { get; set; }
+
+    /// <summary>Formats the displayed value. Default: rounded percentage.</summary>
     [Parameter] public Func<double, string>? Format { get; set; }
+
+    private const double Radius = 42;
 
     private double Percent => Max <= 0 ? 0 : Math.Clamp(Value / Max * 100, 0, 100);
 
-    private string Display => Format?.Invoke(Value) ?? $"{Percent:0}%";
+    private string Display => Format?.Invoke(Value) ?? $"{Percent.ToString("0", CultureInfo.InvariantCulture)}%";
 
-    private const double R = 42;
-    private double Circumference => 2 * Math.PI * R;
+    private string? AriaValue => Indeterminate ? null : ((int)Percent).ToString(CultureInfo.InvariantCulture);
+
+    private string? ColorClass => Color is { } c and not SColor.Accent ? $"s-progress-{c.Key()}" : null;
 
     private string RingStyle
     {
         get
         {
-            var c = Circumference;
-            var offset = c * (1 - Percent / 100);
-            var inv = CultureInfo.InvariantCulture;
-            return $"stroke-dasharray:{c.ToString("0.##", inv)};stroke-dashoffset:{offset.ToString("0.##", inv)}";
+            var circumference = 2 * Math.PI * Radius;
+            var offset = circumference * (1 - Percent / 100);
+            return $"stroke-dasharray:{Css.Num(circumference)};stroke-dashoffset:{Css.Num(offset)}";
         }
     }
-
-    private string? LevelClass => Level switch
-    {
-        SAlertLevel.Success => "s-progress-success",
-        SAlertLevel.Warning => "s-progress-warning",
-        SAlertLevel.Error   => "s-progress-error",
-        _                   => null
-    };
 }
