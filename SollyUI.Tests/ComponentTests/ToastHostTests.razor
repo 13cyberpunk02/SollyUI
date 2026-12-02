@@ -1,4 +1,4 @@
-@inherits SollyTestContext
+﻿@inherits SollyTestContext
 @using Microsoft.Extensions.DependencyInjection
 
 @* SToastHost + SToastItem *@
@@ -53,11 +53,11 @@
     }
 
     [Fact]
-    public void Toast_shown_from_another_thread_is_rendered()
+    public async Task Toast_shown_from_another_thread_is_rendered()
     {
         var cut = Render(@<SToastHost />);
 
-        Task.Run(() => Toasts.Info("from a background thread")).Wait();
+        await Task.Run(() => Toasts.Info("from a background thread"));
 
         cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().ContainSingle());
     }
@@ -103,10 +103,10 @@
         cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().ContainSingle());
 
         cut.Find(".s-toast").MouseEnter();
-        cut.Find(".s-toast-bar").GetAttribute("style").Should().Contain("paused");
+        cut.WaitForAssertion(() => cut.Find(".s-toast-bar").GetAttribute("style").Should().Contain("paused"));
 
         cut.Find(".s-toast").MouseLeave();
-        cut.Find(".s-toast-bar").GetAttribute("style").Should().Contain("running");
+        cut.WaitForAssertion(() => cut.Find(".s-toast-bar").GetAttribute("style").Should().Contain("running"));
     }
 
     [Fact]

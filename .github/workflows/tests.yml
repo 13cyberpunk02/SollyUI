@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-  
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -25,5 +25,11 @@ jobs:
       - name: Build
         run: dotnet build -c Release --no-restore
 
-      - name: Test
-        run: dotnet test -c Release --no-build --verbosity normal
+      - name: Install Chromium for the browser tests
+        run: pwsh SollyUI.E2E/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Unit tests
+        run: dotnet test SollyUI.Tests/SollyUI.Tests.csproj -c Release --no-build
+
+      - name: Browser tests
+        run: dotnet test SollyUI.E2E/SollyUI.E2E.csproj -c Release --no-build

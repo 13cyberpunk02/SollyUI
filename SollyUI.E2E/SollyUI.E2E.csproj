@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Browser tests against the Blazor Server demo. They exercise solly.js for real
+    (positioning, focus trap, scroll lock, drag, hotkeys), which bUnit can only mock.
+    Chromium is installed on first run; on Linux CI install its system deps with
+    the playwright.ps1 script in the output folder (install, with-deps, chromium).
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>SollyUI.E2E</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+    <Using Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- build the demo host first; the fixture runs its output -->
+    <ProjectReference Include="..\SollyUI.Demo\SollyUI.Demo.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

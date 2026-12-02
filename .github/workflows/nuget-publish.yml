@@ -26,7 +26,7 @@ jobs:
         run: dotnet restore
 
       - name: Test
-        run: dotnet test -c Release
+        run: dotnet test SollyUI.Tests/SollyUI.Tests.csproj -c Release   # browser tests run in tests.yml
 
       - name: Pack
         run: |
