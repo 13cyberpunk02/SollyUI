@@ -12,7 +12,7 @@
   <!-- NuGet package metadata -->
   <PropertyGroup>
     <PackageId>SollyUI</PackageId>
-    <Version>0.4.1</Version>
+    <Version>0.5.0</Version>
     <Authors>13cyberpunk02</Authors>
     <Description>Glassmorphism + neon component library for Blazor Server and WebAssembly.</Description>
     <PackageTags>blazor;components;ui;glassmorphism;neon;razor;blazor-server;blazor-wasm;component-library</PackageTags>
