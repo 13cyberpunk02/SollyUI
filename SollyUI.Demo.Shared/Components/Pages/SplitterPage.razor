@@ -4,7 +4,7 @@
 
     <DemoBlock Title="Horizontal" Code="@_hCode">
         <div style="height:280px;">
-            <SSplitter InitialSize="240" MinSize="140" MaxSize="500">
+            <SSplitter Size="240" MinSize="140" MaxSize="500">
                 <First>
                     <div class="demo-split-pane">
                         <strong>Sidebar</strong>
@@ -23,7 +23,7 @@
 
     <DemoBlock Title="Vertical" Code="@_vCode">
         <div style="height:340px;">
-            <SSplitter Orientation="SSplitOrientation.Vertical" InitialSize="140" MinSize="80" MaxSize="240">
+            <SSplitter Orientation="SSplitOrientation.Vertical" Size="140" MinSize="80" MaxSize="240">
                 <First>
                     <div class="demo-split-pane"><strong>Top</strong></div>
                 </First>
@@ -36,7 +36,7 @@
 
     <DemoBlock Title="Live size" Code="@_sizeCode">
         <div style="height:220px;">
-            <SSplitter InitialSize="_size" SizeChanged="@((double s) => _size = s)" MinSize="100" MaxSize="480">
+            <SSplitter @bind-Size="_size" MinSize="100" MaxSize="480">
                 <First>
                     <div class="demo-split-pane">
                         <strong>@((int)_size)px</strong>
@@ -56,7 +56,7 @@
 
     const string _hCode = """
 <div style="height:280px;">
-    <SSplitter InitialSize="240" MinSize="140" MaxSize="500">
+    <SSplitter Size="240" MinSize="140" MaxSize="500">
         <First><div>Sidebar</div></First>
         <Second><div>Content</div></Second>
     </SSplitter>
@@ -65,15 +65,14 @@
 
     const string _vCode = """
 <SSplitter Orientation="SSplitOrientation.Vertical"
-           InitialSize="140" MinSize="80" MaxSize="240">
+           Size="140" MinSize="80" MaxSize="240">
     <First><div>Top</div></First>
     <Second><div>Bottom</div></Second>
 </SSplitter>
 """;
 
     const string _sizeCode = """
-<SSplitter InitialSize="_size"
-           SizeChanged="@((double s) => _size = s)">
+<SSplitter @bind-Size="_size">
     <First><div>@((int)_size)px</div></First>
     <Second><div>Content</div></Second>
 </SSplitter>

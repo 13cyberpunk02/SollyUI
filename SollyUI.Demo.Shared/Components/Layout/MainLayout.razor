@@ -96,6 +96,12 @@
     <SToastHost Position="@ToastPosition"/>
 </CascadingValue>
 
+@* lets the browser tests wait until the page is interactive, not just prerendered *@
+@if (RendererInfo.IsInteractive)
+{
+    <span data-e2e-ready hidden></span>
+}
+
 @code {
     private SShell? _shell;
 

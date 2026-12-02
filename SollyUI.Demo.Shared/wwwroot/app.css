@@ -491,3 +491,18 @@ a:hover { color: var(--s-accent-soft); }
     color: var(--s-accent);
 }
 .demo-slide-card h3 { margin: 0; color: var(--s-text-hi); font-size: 20px; }
+/* unhandled-error banner (both hosts); Blazor shows it on failure */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    z-index: 20000;
+    padding: .7rem 1.25rem;
+    background: var(--s-danger);
+    color: #fff;
+    font-family: var(--s-font);
+    font-size: .85rem;
+    box-shadow: 0 -2px 16px rgba(0,0,0,.3);
+}
+#blazor-error-ui .reload { color: #fff; }
+#blazor-error-ui .dismiss { float: right; cursor: pointer; }
