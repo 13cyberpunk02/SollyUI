@@ -1,4 +1,4 @@
-namespace SollyUI.E2E;
+﻿namespace SollyUI.E2E;
 
 /// <summary>
 /// One fresh browser page per test. Fails the test on any browser console error,
@@ -12,8 +12,11 @@ public abstract class E2ETestBase(DemoServerFixture server) : IAsyncLifetime
     protected DemoServerFixture Server { get; } = server;
     protected IPage Page { get; private set; } = default!;
 
+    private int _serverLogStart;
+
     public async Task InitializeAsync()
     {
+        _serverLogStart = Server.ServerLog.Length;   // tests in the collection run one at a time
         Page = await Server.NewPageAsync();
         Page.Console += (_, message) =>
         {
@@ -62,6 +65,10 @@ public abstract class E2ETestBase(DemoServerFixture server) : IAsyncLifetime
     {
         (await Page.Locator("#blazor-error-ui").IsVisibleAsync()).Should().BeFalse("the Blazor error banner appeared");
         lock (_errors) _errors.Should().BeEmpty();
+
+        // SComponentBase logs a misspelt or removed parameter that ended up as an HTML attribute
+        var unknown = Server.ServerLog[_serverLogStart..].Split('\n').Where(l => l.Contains("is not a parameter")).ToList();
+        unknown.Should().BeEmpty("the demo must only use parameters that exist");
     }
 
     public async Task DisposeAsync()

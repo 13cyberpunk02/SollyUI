@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## Unreleased
+
+### Added
+
+- A misspelt or removed parameter no longer disappears silently. Components capture unknown attributes and render them as HTML, so `<SSplitter InitialSize="240">` compiled and did nothing. Every component now logs a warning (category `Solly.UI`) for an unknown attribute written in PascalCase, once per component and name, with a suggestion when a parameter has a similar name: `SButton: 'Varaint' is not a parameter … Did you mean 'Variant'?`. Lower-case HTML, `aria-*` and `data-*` attributes are not affected.
+
 ## 0.4.1
 
 ### Fixed
