@@ -1,0 +1,97 @@
+@inherits SollyTestContext
+
+@code {
+    [Fact]
+    public void Static_chip_renders_a_span_with_color_class()
+    {
+        var cut = Render(@<SChip Color="SColor.Success">Done</SChip>);
+
+        var chip = cut.Find(".s-chip");
+        chip.TagName.Should().Be("SPAN");
+        chip.ClassList.Should().Contain("s-chip-success");
+        cut.Find(".s-chip-text").TextContent.Should().Be("Done");
+    }
+
+    [Fact]
+    public void Defaults_to_accent()
+    {
+        var cut = Render(@<SChip>Tag</SChip>);
+        cut.Find(".s-chip").ClassList.Should().Contain("s-chip-accent");
+    }
+
+    [Fact]
+    public void OnClick_makes_it_a_button_and_fires()
+    {
+        var clicks = 0;
+        var cut = Render(@<SChip OnClick="() => clicks++">Tag</SChip>);
+
+        var chip = cut.Find("button.s-chip");
+        chip.ClassList.Should().Contain("s-chip-clickable");
+        chip.Click();
+
+        clicks.Should().Be(1);
+    }
+
+    [Fact]
+    public void Disabled_chip_does_not_fire_click_or_remove()
+    {
+        var clicks = 0;
+        var removes = 0;
+        var cut = Render(@<SChip Disabled Removable OnClick="() => clicks++" OnRemove="() => removes++">Tag</SChip>);
+
+        cut.Find(".s-chip-x").Click();
+
+        removes.Should().Be(0);
+        clicks.Should().Be(0);
+        cut.Find("button.s-chip").HasAttribute("disabled").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Remove_button_fires_OnRemove_without_OnClick()
+    {
+        var clicks = 0;
+        var removes = 0;
+        var cut = Render(@<SChip Removable OnClick="() => clicks++" OnRemove="() => removes++">Tag</SChip>);
+
+        cut.Find(".s-chip-x").Click();
+
+        removes.Should().Be(1);
+        clicks.Should().Be(0, "the remove click must not bubble to the chip");
+    }
+
+    [Theory]
+    [InlineData("Enter")]
+    [InlineData(" ")]
+    public void Remove_works_from_the_keyboard(string key)
+    {
+        var removes = 0;
+        var cut = Render(@<SChip Removable OnRemove="() => removes++">Tag</SChip>);
+
+        cut.Find(".s-chip-x").KeyDown(key);
+
+        removes.Should().Be(1);
+    }
+
+    [Fact]
+    public void Remove_button_has_overridable_label()
+    {
+        var cut = Render(@<SChip Removable RemoveLabel="Убрать">Tag</SChip>);
+        cut.Find(".s-chip-x").GetAttribute("aria-label").Should().Be("Убрать");
+    }
+
+    [Fact]
+    public void Avatar_takes_precedence_over_icon()
+    {
+        var cut = Render(@<SChip AvatarSrc="/a.png" Icon="@SIcons.Check">Tag</SChip>);
+
+        cut.FindAll(".s-chip-avatar").Should().ContainSingle();
+        cut.FindAll(".s-chip-icon").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Small_and_outline_modifiers()
+    {
+        var cut = Render(@<SChip Small Outline>Tag</SChip>);
+        cut.Find(".s-chip").ClassList.Should().Contain(["s-chip-sm", "s-chip-outline"]);
+    }
+}

@@ -1,0 +1,151 @@
+@inherits SollyTestContext
+@using Microsoft.Extensions.DependencyInjection
+
+@* SToastHost + SToastItem *@
+
+@code {
+    private SToastService Toasts => Services.GetRequiredService<SToastService>();
+
+    [Fact]
+    public void Host_is_empty_without_toasts()
+    {
+        var cut = Render(@<SToastHost />);
+
+        cut.FindAll(".s-toast").Should().BeEmpty();
+        cut.Find(".s-toast-host").ClassList.Should().Contain("s-toast-br");
+        cut.Find(".s-toast-host").GetAttribute("aria-live").Should().Be("polite");
+    }
+
+    [Theory]
+    [InlineData(SToastPosition.TopLeft, "s-toast-tl")]
+    [InlineData(SToastPosition.TopCenter, "s-toast-tc")]
+    [InlineData(SToastPosition.BottomCenter, "s-toast-bc")]
+    public void Position_applies_class(SToastPosition position, string expected)
+    {
+        var cut = Render(@<SToastHost Position="position" />);
+        cut.Find(".s-toast-host").ClassList.Should().Contain(expected);
+    }
+
+    [Fact]
+    public void Shown_toast_appears_with_title_text_and_color()
+    {
+        var cut = Render(@<SToastHost />);
+
+        cut.InvokeAsync(() => Toasts.Success("Saved", "Done"));
+
+        cut.WaitForAssertion(() =>
+        {
+            var toast = cut.Find(".s-toast");
+            toast.ClassList.Should().Contain("s-toast-success");
+            toast.GetAttribute("role").Should().Be("status");
+            cut.Find(".s-toast-title").TextContent.Should().Be("Done");
+            cut.Find(".s-toast-text").TextContent.Should().Be("Saved");
+        });
+    }
+
+    [Fact]
+    public void Error_toast_is_announced_as_alert()
+    {
+        var cut = Render(@<SToastHost />);
+        cut.InvokeAsync(() => Toasts.Error("Failed"));
+
+        cut.WaitForAssertion(() => cut.Find(".s-toast").GetAttribute("role").Should().Be("alert"));
+    }
+
+    [Fact]
+    public void Toast_shown_from_another_thread_is_rendered()
+    {
+        var cut = Render(@<SToastHost />);
+
+        Task.Run(() => Toasts.Info("from a background thread")).Wait();
+
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().ContainSingle());
+    }
+
+    [Fact]
+    public void Dismiss_button_removes_the_toast()
+    {
+        var cut = Render(@<SToastHost />);
+        cut.InvokeAsync(() => Toasts.Info("x"));
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().ContainSingle());
+
+        cut.Find(".s-toast-x").Click();
+
+        cut.Find(".s-toast").ClassList.Should().Contain("s-out");
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().BeEmpty(), TimeSpan.FromSeconds(2));
+        Toasts.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Toast_auto_dismisses_after_its_duration()
+    {
+        var cut = Render(@<SToastHost />);
+        cut.InvokeAsync(() => Toasts.Show(new SToastMessage { Text = "short", DurationMs = 50 }));
+
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().BeEmpty(), TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public void Zero_duration_toast_stays_and_has_no_progress_bar()
+    {
+        var cut = Render(@<SToastHost />);
+        cut.InvokeAsync(() => Toasts.Show(new SToastMessage { Text = "sticky", DurationMs = 0 }));
+
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().ContainSingle());
+        cut.FindAll(".s-toast-bar").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Hover_pauses_the_progress_bar()
+    {
+        var cut = Render(@<SToastHost />);
+        cut.InvokeAsync(() => Toasts.Info("x"));
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().ContainSingle());
+
+        cut.Find(".s-toast").MouseEnter();
+        cut.Find(".s-toast-bar").GetAttribute("style").Should().Contain("paused");
+
+        cut.Find(".s-toast").MouseLeave();
+        cut.Find(".s-toast-bar").GetAttribute("style").Should().Contain("running");
+    }
+
+    [Fact]
+    public void Action_button_runs_the_action_and_dismisses()
+    {
+        var acted = false;
+        var cut = Render(@<SToastHost />);
+        cut.InvokeAsync(() => Toasts.Show(new SToastMessage
+        {
+            Text = "Deleted",
+            ActionText = "Undo",
+            DurationMs = 0,
+            OnAction = () => { acted = true; return Task.CompletedTask; }
+        }));
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast-action").Should().ContainSingle());
+
+        cut.Find(".s-toast-action").Click();
+
+        acted.Should().BeTrue();
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().BeEmpty(), TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public void Non_dismissible_toast_has_no_close_button()
+    {
+        var cut = Render(@<SToastHost />);
+        cut.InvokeAsync(() => Toasts.Show(new SToastMessage { Text = "x", Dismissible = false }));
+
+        cut.WaitForAssertion(() => cut.FindAll(".s-toast").Should().ContainSingle());
+        cut.FindAll(".s-toast-x").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Host_unsubscribes_on_dispose()
+    {
+        var cut = Render(@<SToastHost />);
+        await DisposeComponentsAsync();
+
+        var show = () => Toasts.Info("after dispose");
+        show.Should().NotThrow();
+    }
+}

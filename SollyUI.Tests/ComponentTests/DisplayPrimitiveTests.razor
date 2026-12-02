@@ -1,0 +1,107 @@
+@inherits SollyTestContext
+
+@* SEmpty, SSkeleton, SLabel, SAmbient *@
+
+@code {
+    // ---------------------------------------------------------------- SEmpty
+
+    [Fact]
+    public void Empty_renders_icon_title_text_and_action()
+    {
+        var cut = Render(@<SEmpty Icon="@SIcons.Search" Title="Nothing here" Text="Try again">
+                             <ActionContent><button id="retry">Retry</button></ActionContent>
+                         </SEmpty>);
+
+        cut.FindAll(".s-empty-icon svg").Should().ContainSingle();
+        cut.Find(".s-empty-title").TextContent.Should().Be("Nothing here");
+        cut.Find(".s-empty-text").TextContent.Should().Be("Try again");
+        cut.FindAll(".s-empty-action #retry").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Empty_child_content_overrides_text()
+    {
+        var cut = Render(@<SEmpty Text="plain"><b>rich</b></SEmpty>);
+        cut.Find(".s-empty-text").InnerHtml.Should().Be("<b>rich</b>");
+    }
+
+    [Fact]
+    public void Empty_omits_missing_parts()
+    {
+        var cut = Render(@<SEmpty Compact />);
+
+        cut.Find(".s-empty").ClassList.Should().Contain("s-empty-sm");
+        cut.FindAll(".s-empty-icon, .s-empty-title, .s-empty-text, .s-empty-action").Should().BeEmpty();
+    }
+
+    // ---------------------------------------------------------------- SSkeleton
+
+    [Fact]
+    public void Skeleton_single_line_by_default()
+    {
+        var cut = Render(@<SSkeleton />);
+        cut.Find(".s-skel").ClassList.Should().Contain("s-skel-text");
+    }
+
+    [Fact]
+    public void Skeleton_multiple_lines_with_short_last_line()
+    {
+        var cut = Render(@<SSkeleton Lines="3" />);
+
+        var lines = cut.FindAll(".s-skel-lines .s-skel");
+        lines.Should().HaveCount(3);
+        lines[^1].GetAttribute("style").Should().Contain("width:60%");
+    }
+
+    [Fact]
+    public void Skeleton_circle_uses_size_for_both_dimensions()
+    {
+        var cut = Render(@<SSkeleton Kind="SSkeletonKind.Circle" Size="48px" />);
+
+        var skel = cut.Find(".s-skel");
+        skel.ClassList.Should().Contain("s-skel-circle");
+        skel.GetAttribute("style").Should().Contain("width:48px").And.Contain("height:48px");
+    }
+
+    [Fact]
+    public void Skeleton_rect_uses_width_and_height_and_merges_style()
+    {
+        var cut = Render(@<SSkeleton Kind="SSkeletonKind.Rect" Width="10rem" Height="4rem" Style="opacity:.5" />);
+
+        var style = cut.Find(".s-skel-rect").GetAttribute("style");
+        style.Should().Contain("width:10rem").And.Contain("height:4rem").And.Contain("opacity:.5");
+    }
+
+    // ---------------------------------------------------------------- SLabel
+
+    [Fact]
+    public void Label_links_to_input_and_marks_required()
+    {
+        var cut = Render(@<SLabel For="email" Required>Email</SLabel>);
+
+        var label = cut.Find("label.s-label");
+        label.GetAttribute("for").Should().Be("email");
+        label.TextContent.Should().Contain("Email");
+        cut.Find(".s-req").GetAttribute("aria-hidden").Should().Be("true");
+    }
+
+    [Fact]
+    public void Label_without_required_has_no_marker()
+    {
+        var cut = Render(@<SLabel>Name</SLabel>);
+        cut.FindAll(".s-req").Should().BeEmpty();
+    }
+
+    // ---------------------------------------------------------------- SAmbient
+
+    [Fact]
+    public void Ambient_is_decorative()
+    {
+        var cut = Render(@<SAmbient Class="extra" />);
+
+        var root = cut.Find(".s-ambient");
+        root.GetAttribute("aria-hidden").Should().Be("true");
+        root.ClassList.Should().Contain("extra");
+        cut.FindAll(".s-orb").Should().HaveCount(3);
+    }
+}

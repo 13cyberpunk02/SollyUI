@@ -1,0 +1,88 @@
+@inherits SollyTestContext
+
+@code {
+    private sealed class Model
+    {
+        [Required(ErrorMessage = "Name is required")] public string? Name { get; set; }
+        [Required(ErrorMessage = "Email is required")] public string? Email { get; set; }
+    }
+
+    [Fact]
+    public void Hidden_while_form_is_valid_or_untouched()
+    {
+        var cut = Render(@<EditForm Model="new Model()">
+                             <DataAnnotationsValidator />
+                             <SFormSummary />
+                         </EditForm>);
+
+        cut.FindAll(".s-form-summary").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Lists_all_messages_after_validation()
+    {
+        var cut = Render(@<EditForm Model="new Model()">
+                             <DataAnnotationsValidator />
+                             <SFormSummary />
+                             <button type="submit">Save</button>
+                         </EditForm>);
+
+        cut.Find("form").Submit();
+
+        var items = cut.FindAll(".s-form-summary-list li").Select(li => li.TextContent).ToList();
+        items.Should().BeEquivalentTo("Name is required", "Email is required");
+        cut.Find(".s-alert").ClassList.Should().Contain("s-alert-error");
+    }
+
+    [Fact]
+    public void Title_is_overridable()
+    {
+        var cut = Render(@<EditForm Model="new Model()">
+                             <DataAnnotationsValidator />
+                             <SFormSummary Title="Исправьте ошибки:" />
+                         </EditForm>);
+
+        cut.Find("form").Submit();
+
+        cut.Find(".s-form-summary").TextContent.Should().Contain("Исправьте ошибки:");
+    }
+
+    [Fact]
+    public void Disappears_once_errors_are_fixed()
+    {
+        var model = new Model();
+        var cut = Render(@<EditForm Model="model">
+                             <DataAnnotationsValidator />
+                             <SFormSummary />
+                         </EditForm>);
+        cut.Find("form").Submit();
+        cut.FindAll(".s-form-summary").Should().ContainSingle();
+
+        model.Name = "Ann";
+        model.Email = "ann@example.com";
+        cut.Find("form").Submit();
+
+        cut.FindAll(".s-form-summary").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Follows_a_new_edit_context_when_the_model_changes()
+    {
+        // the summary used to stay subscribed to the first EditContext
+        var cut = RenderC<SForm>(p => p
+            .Add(x => x.Model, new Model())
+            .Add(x => x.ShowSummary, true));
+
+        cut.Render(p => p.Add(x => x.Model, new Model()));
+        cut.Find("form").Submit();
+
+        cut.FindAll(".s-form-summary-list li").Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void Renders_nothing_outside_a_form()
+    {
+        var cut = Render(@<SFormSummary />);
+        cut.Markup.Trim().Should().BeEmpty();
+    }
+}

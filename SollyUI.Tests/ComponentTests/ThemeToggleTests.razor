@@ -1,0 +1,62 @@
+@inherits SollyTestContext
+@using Microsoft.Extensions.DependencyInjection
+
+@code {
+    private SollyThemeService Theme => Services.GetRequiredService<SollyThemeService>();
+
+    [Fact]
+    public void Dark_by_default_offers_the_light_theme()
+    {
+        var cut = Render(@<SThemeToggle />);
+
+        cut.Find(".s-theme-toggle").GetAttribute("aria-label").Should().Be("Switch to light theme");
+        cut.Find(".s-tt-thumb").ClassList.Should().NotContain("s-tt-light");
+    }
+
+    [Fact]
+    public void Click_switches_to_light()
+    {
+        var cut = Render(@<SThemeToggle />);
+
+        cut.Find(".s-theme-toggle").Click();
+
+        Theme.Theme.Should().Be(STheme.Light);
+        cut.Find(".s-tt-thumb").ClassList.Should().Contain("s-tt-light");
+        cut.Find(".s-theme-toggle").GetAttribute("aria-label").Should().Be("Switch to dark theme");
+    }
+
+    [Fact]
+    public void Reflects_changes_made_elsewhere()
+    {
+        var cut = Render(@<SThemeToggle />);
+
+        cut.InvokeAsync(() => Theme.SetThemeAsync(STheme.Light));
+
+        cut.WaitForAssertion(() => cut.Find(".s-tt-thumb").ClassList.Should().Contain("s-tt-light"));
+    }
+
+    [Fact]
+    public void Persists_through_js()
+    {
+        var cut = Render(@<SThemeToggle />);
+
+        cut.Find(".s-theme-toggle").Click();
+
+        Module.Invocations["setTheme"].Should().Contain(i => (string?)i.Arguments[0] == "light");
+    }
+
+    [Fact]
+    public void Several_toggles_read_stored_theme_once()
+    {
+        Render(@<div><SThemeToggle /><SThemeToggle /><SThemeToggle /></div>);
+
+        Module.Invocations["getStoredTheme"].Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Labels_are_overridable()
+    {
+        var cut = Render(@<SThemeToggle LightLabel="Светлая" DarkLabel="Тёмная" />);
+        cut.Find(".s-theme-toggle").GetAttribute("aria-label").Should().Be("Светлая");
+    }
+}

@@ -1,0 +1,123 @@
+@inherits SollyTestContext
+
+@* SShell with SSidebar, SHeader, SNavGroup, SCollapseButton *@
+
+@code {
+    private IRenderedComponent<SShell> RenderShell(bool collapsed = false, EventCallback<bool> collapsedChanged = default) =>
+        Render<SShell>(@<SShell Collapsed="collapsed" CollapsedChanged="collapsedChanged">
+                           <SidebarContent>
+                               <SSidebar>
+                                   <BrandContent><span id="brand">Solly</span></BrandContent>
+                                   <ChildContent>
+                                       <SNavGroup Label="Main">
+                                           <a id="home" href="/">Home</a>
+                                       </SNavGroup>
+                                   </ChildContent>
+                                   <FooterContent><SCollapseButton /></FooterContent>
+                               </SSidebar>
+                           </SidebarContent>
+                           <HeaderContent><SHeader Title="Dashboard" /></HeaderContent>
+                           <ChildContent><p id="body">content</p></ChildContent>
+                       </SShell>);
+
+    [Fact]
+    public void Renders_sidebar_header_and_body()
+    {
+        var cut = RenderShell();
+
+        cut.FindAll(".s-shell-aside .s-sidebar-brand #brand").Should().ContainSingle();
+        cut.FindAll(".s-sidebar-nav #home").Should().ContainSingle();
+        cut.Find(".s-nav-group").TextContent.Should().Be("Main");
+        cut.Find(".s-shell-header .s-header-title").TextContent.Should().Be("Dashboard");
+        cut.FindAll(".s-shell-body #body").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Collapse_button_toggles_the_sidebar()
+    {
+        var cut = RenderShell();
+        var button = cut.Find(".s-collapse-btn");
+        button.GetAttribute("aria-expanded").Should().Be("true");
+
+        button.Click();
+
+        cut.Find(".s-shell-aside").ClassList.Should().Contain("s-collapsed");
+        cut.Find(".s-collapse-btn").GetAttribute("aria-expanded").Should().Be("false");
+        cut.Find(".s-collapse-text").TextContent.Should().Be("Expand");
+    }
+
+    [Fact]
+    public void Collapse_raises_CollapsedChanged()
+    {
+        bool? reported = null;
+        var cut = RenderShell(collapsedChanged: EventCallback.Factory.Create<bool>(this, v => reported = v));
+
+        cut.Find(".s-collapse-btn").Click();
+
+        reported.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Collapsed_parameter_sets_initial_state()
+    {
+        var cut = RenderShell(collapsed: true);
+        cut.Find(".s-shell-aside").ClassList.Should().Contain("s-collapsed");
+    }
+
+    [Fact]
+    public void Header_burger_opens_mobile_sidebar_and_scrim_closes_it()
+    {
+        var cut = RenderShell();
+
+        cut.Find(".s-header-burger").Click();
+        cut.Find(".s-shell-aside").ClassList.Should().Contain("s-mobile-open");
+
+        cut.Find(".s-shell-scrim").Click();
+        cut.Find(".s-shell-aside").ClassList.Should().NotContain("s-mobile-open");
+        cut.FindAll(".s-shell-scrim").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Shell_is_floating_by_default()
+    {
+        var cut = RenderShell();
+        cut.Find(".s-shell").ClassList.Should().Contain("s-floating");
+    }
+
+    [Fact]
+    public void Collapse_button_renders_nothing_outside_a_shell()
+    {
+        var cut = Render(@<SCollapseButton />);
+        cut.Markup.Trim().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Header_outside_a_shell_has_no_burger()
+    {
+        var cut = Render(@<SHeader Title="T"><span id="end">x</span></SHeader>);
+
+        cut.FindAll(".s-header-burger").Should().BeEmpty();
+        cut.FindAll(".s-header-end #end").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Nav_group_without_label_renders_only_children()
+    {
+        var cut = Render(@<SNavGroup><a id="x">x</a></SNavGroup>);
+
+        cut.FindAll(".s-nav-group").Should().BeEmpty();
+        cut.FindAll("#x").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Collapse_texts_are_overridable()
+    {
+        var cut = Render(@<SShell>
+                             <SidebarContent><SCollapseButton CollapseText="Свернуть" ExpandText="Развернуть" /></SidebarContent>
+                         </SShell>);
+
+        cut.Find(".s-collapse-text").TextContent.Should().Be("Свернуть");
+        cut.Find(".s-collapse-btn").Click();
+        cut.Find(".s-collapse-text").TextContent.Should().Be("Развернуть");
+    }
+}

@@ -1,0 +1,295 @@
+@inherits SollyTestContext
+
+@code {
+    private static readonly string[] Countries = ["Austria", "Australia", "Belgium", "Brazil", "Canada"];
+
+    private IRenderedComponent<SAutocomplete<string>> RenderStatic(
+        Action<ComponentParameterCollectionBuilder<SAutocomplete<string>>>? extra = null)
+    {
+        return RenderC<SAutocomplete<string>>(p =>
+        {
+            p.Add(x => x.Items, Countries);
+            p.Add(x => x.TextSelector, s => s);
+            extra?.Invoke(p);
+        });
+    }
+
+    private static List<string> Options(IRenderedComponent<SAutocomplete<string>> cut) =>
+        cut.FindAll(".s-ac-option").Select(o => o.TextContent.Trim()).ToList();
+
+    // ---------------------------------------------------------------- static items
+
+    [Fact]
+    public void Closed_until_the_user_types()
+    {
+        var cut = RenderStatic();
+
+        cut.FindAll(".s-ac-pop").Should().BeEmpty();
+        cut.Find("input").GetAttribute("aria-expanded").Should().Be("false");
+    }
+
+    [Fact]
+    public void Typing_filters_case_insensitively_and_ranks_prefix_matches_first()
+    {
+        var cut = RenderStatic();
+
+        cut.Find("input").Input("bra");
+
+        Options(cut).Should().Equal("Brazil");
+
+        cut.Find("input").Input("a");
+        Options(cut).First().Should().BeOneOf("Austria", "Australia");
+    }
+
+    [Fact]
+    public void Typing_updates_value()
+    {
+        string? value = null;
+        var cut = RenderStatic(p => p.Add(x => x.ValueChanged, v => value = v));
+
+        cut.Find("input").Input("Can");
+
+        value.Should().Be("Can");
+    }
+
+    [Fact]
+    public void MinChars_delays_suggestions()
+    {
+        var cut = RenderStatic(p => p.Add(x => x.MinChars, 2));
+
+        cut.Find("input").Input("B");
+        cut.FindAll(".s-ac-pop").Should().BeEmpty();
+
+        cut.Find("input").Input("Be");
+        Options(cut).Should().Equal("Belgium");
+    }
+
+    [Fact]
+    public void MaxResults_limits_the_list()
+    {
+        var cut = RenderStatic(p => p.Add(x => x.MaxResults, 2));
+
+        cut.Find("input").Input("a");
+
+        Options(cut).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void No_results_text_is_shown_and_overridable()
+    {
+        var cut = RenderStatic(p => p.Add(x => x.NoResultsText, "Ничего"));
+
+        cut.Find("input").Input("zzz");
+
+        cut.Find(".s-ac-msg").TextContent.Should().Be("Ничего");
+    }
+
+    [Fact]
+    public void Clicking_an_option_selects_it_and_closes()
+    {
+        string? value = null;
+        string? selected = null;
+        var cut = RenderStatic(p => p
+            .Add(x => x.ValueChanged, v => value = v)
+            .Add(x => x.SelectedItemChanged, v => selected = v));
+
+        cut.Find("input").Input("Bel");
+        cut.Find(".s-ac-option").Click();
+
+        value.Should().Be("Belgium");
+        selected.Should().Be("Belgium");
+        cut.FindAll(".s-ac-pop").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Arrow_keys_and_enter_select_an_option()
+    {
+        string? selected = null;
+        var cut = RenderStatic(p => p.Add(x => x.SelectedItemChanged, v => selected = v));
+        var input = cut.Find("input");
+
+        input.Input("B");
+        input.KeyDown("ArrowDown");
+        input.KeyDown("ArrowDown");
+
+        cut.FindAll(".s-ac-option")[1].ClassList.Should().Contain("s-active");
+        cut.Find("input").GetAttribute("aria-activedescendant").Should().EndWith("-o1");
+
+        cut.Find("input").KeyDown("Enter");
+        selected.Should().Be("Brazil");
+    }
+
+    [Fact]
+    public void Escape_closes_the_list()
+    {
+        var cut = RenderStatic();
+        cut.Find("input").Input("B");
+
+        cut.Find("input").KeyDown("Escape");
+
+        cut.FindAll(".s-ac-pop").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Dismiss_from_js_closes_the_list()
+    {
+        var cut = RenderStatic();
+        cut.Find("input").Input("B");
+
+        cut.InvokeAsync(() => cut.Instance.OnDismissAsync());
+
+        cut.FindAll(".s-ac-pop").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Clear_button_resets_value()
+    {
+        var value = "Brazil";
+        var cut = RenderStatic(p => p.Bind(x => x.Value, value, v => value = v));
+
+        cut.Find(".s-ac-clear").Click();
+
+        value.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Disabled_input_has_no_clear_button()
+    {
+        var cut = RenderStatic(p => p.Add(x => x.Value, "Brazil").Add(x => x.Disabled, true));
+
+        cut.Find("input").HasAttribute("disabled").Should().BeTrue();
+        cut.FindAll(".s-ac-clear").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Option_template_is_used()
+    {
+        var cut = RenderStatic(p => p.Add(x => x.OptionTemplate, s => @<em class="tpl">@s</em>));
+
+        cut.Find("input").Input("Can");
+
+        cut.Find(".s-ac-option em.tpl").TextContent.Should().Be("Canada");
+    }
+
+    [Fact]
+    public void Label_is_linked_to_the_input()
+    {
+        var cut = RenderStatic(p => p.Add(x => x.Label, "Country"));
+
+        var id = cut.Find("input").Id;
+        cut.Find("label").GetAttribute("for").Should().Be(id);
+    }
+
+    [Fact]
+    public void Opening_portals_and_positions_the_popup()
+    {
+        var cut = RenderStatic();
+
+        cut.Find("input").Input("B");
+
+        Module.Invocations["portal"].Should().NotBeEmpty();
+        Module.Invocations["position"].Should().NotBeEmpty();
+        Module.Invocations["registerDismiss"].Should().NotBeEmpty();
+    }
+
+    // ---------------------------------------------------------------- async provider
+
+    [Fact]
+    public void Async_provider_results_are_shown()
+    {
+        var cut = RenderC<SAutocomplete<string>>(p => p
+            .Add(x => x.TextSelector, s => s)
+            .Add(x => x.DebounceMs, 0)
+            .Add(x => x.SearchProvider, (q, _) => Task.FromResult<IEnumerable<string>>([$"{q}-1", $"{q}-2"])));
+
+        cut.Find("input").Input("x");
+
+        cut.WaitForAssertion(() => Options(cut).Should().Equal("x-1", "x-2"));
+    }
+
+    [Fact]
+    public async Task Async_provider_shows_loading_state()
+    {
+        var pending = new TaskCompletionSource<IEnumerable<string>>();
+        var cut = RenderC<SAutocomplete<string>>(p => p
+            .Add(x => x.TextSelector, s => s)
+            .Add(x => x.DebounceMs, 0)
+            .Add(x => x.LoadingText, "Loading…")
+            .Add(x => x.SearchProvider, (_, _) => pending.Task));
+
+        cut.Find("input").Input("x");
+
+        cut.WaitForAssertion(() => cut.Find(".s-ac-msg").TextContent.Should().Be("Loading…"));
+        cut.FindAll(".s-ac-spin").Should().ContainSingle();
+
+        await cut.InvokeAsync(() => pending.SetResult(["done"]));
+        cut.WaitForAssertion(() => Options(cut).Should().Equal("done"));
+    }
+
+    [Fact]
+    public void Newer_query_cancels_the_previous_one()
+    {
+        var tokens = new List<CancellationToken>();
+        var gate = new TaskCompletionSource();
+        var cut = RenderC<SAutocomplete<string>>(p => p
+            .Add(x => x.TextSelector, s => s)
+            .Add(x => x.DebounceMs, 0)
+            .Add(x => x.SearchProvider, async (q, ct) =>
+            {
+                tokens.Add(ct);
+                if (q == "a") await gate.Task.WaitAsync(ct);   // first query hangs
+                return [$"{q}!"];
+            }));
+
+        cut.Find("input").Input("a");
+        cut.Find("input").Input("ab");
+
+        cut.WaitForAssertion(() => Options(cut).Should().Equal("ab!"));
+        tokens.Should().HaveCount(2);
+        tokens[0].IsCancellationRequested.Should().BeTrue();
+        tokens[1].IsCancellationRequested.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Debounce_coalesces_fast_typing()
+    {
+        var calls = new List<string>();
+        var cut = RenderC<SAutocomplete<string>>(p => p
+            .Add(x => x.TextSelector, s => s)
+            .Add(x => x.DebounceMs, 100)
+            .Add(x => x.SearchProvider, (q, _) =>
+            {
+                calls.Add(q);
+                return Task.FromResult<IEnumerable<string>>([q]);
+            }));
+
+        cut.Find("input").Input("a");
+        cut.Find("input").Input("ab");
+        cut.Find("input").Input("abc");
+
+        cut.WaitForAssertion(() => Options(cut).Should().Equal("abc"), TimeSpan.FromSeconds(2));
+        calls.Should().Equal("abc");
+    }
+
+    [Fact]
+    public async Task Dispose_cancels_a_pending_search()
+    {
+        CancellationToken token = default;
+        var cut = RenderC<SAutocomplete<string>>(p => p
+            .Add(x => x.TextSelector, s => s)
+            .Add(x => x.DebounceMs, 0)
+            .Add(x => x.SearchProvider, async (_, ct) =>
+            {
+                token = ct;
+                await Task.Delay(Timeout.Infinite, ct);
+                return [];
+            }));
+
+        cut.Find("input").Input("a");
+        cut.WaitForState(() => token.CanBeCanceled);
+
+        await DisposeComponentsAsync();
+
+        token.IsCancellationRequested.Should().BeTrue();
+    }
+}
